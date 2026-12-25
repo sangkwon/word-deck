@@ -5,8 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "일본어 단어장",
     short_name: "단어장",
+    id: "/",
     start_url: "/",
-    display: "browser",
+    scope: "/",
+    lang: "ko",
+    // 설치하면 주소창 없이 앱처럼 열린다.
+    display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [

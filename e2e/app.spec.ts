@@ -146,3 +146,34 @@ test("가로로 넘치지 않는다", async ({ page }) => {
     }
   }
 });
+
+test("홈 화면에 설치하면 앱처럼 열린다", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "단어장");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
+
+  const cdp = await context.newCDPSession(page);
+  const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+  // Playwright의 창은 시크릿 모드라 그 항목만 뺀다.
+  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== "in-incognito")).toEqual([]);
+  const { data } = await cdp.send("Page.getAppManifest");
+  expect(JSON.parse(data ?? "{}")).toMatchObject({ display: "standalone", start_url: "/", scope: "/" });
+});
+
+test("노치와 홈 막대가 버튼을 가리지 않는다", async ({ page, context }) => {
+  test.skip(!isPhone());
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34 } });
+  for (const path of ["/", "/quiz", "/blank", "/speak"]) {
+    await page.goto(path);
+    await expect(page.locator("main h1")).toBeVisible();
+    expect((await page.locator(".brand").boundingBox())!.y, path).toBeGreaterThanOrEqual(59);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const gap = await page.evaluate(() => {
+      const bottoms = [...document.querySelectorAll("main button, main a, main li")].map((e) => e.getBoundingClientRect().bottom);
+      return innerHeight - Math.max(...bottoms);
+    });
+    expect(gap, path).toBeGreaterThanOrEqual(34);
+  }
+});
