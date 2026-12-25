@@ -5,11 +5,12 @@ import { geminiSpeech } from "@/adapters/gemini/speech";
 import { parseSearch, parseTransWord } from "@/adapters/krdict/parse";
 import { selectAssessor } from "@/adapters/pronunciation";
 import type { AssessInput } from "@/core/ports";
+import { cleanCandidates } from "@/core/words/validate";
 import { encodeWav } from "@/core/reading/wav";
 
-// 실제 응답이 아니라 API 안내 페이지의 구조로 만든 예시다. 키를 받으면 실제 응답으로 바꾼다.
-const item = (word: string, senses: string[]) =>
-  `<item><target_code>1</target_code><word>${word}</word><pos>명사</pos>${senses
+// 구조는 API 안내 페이지, 대역어 표기는 사전 사이트의 "배" 검색 결과를 따랐다.
+const item = (word: string, senses: string[], pos = "명사") =>
+  `<item><target_code>1</target_code><word>${word}</word><pos>${pos}</pos>${senses
     .map((t) => `<sense><definition>설명</definition><translation><trans_lang>일본어</trans_lang><trans_word><![CDATA[${t}]]></trans_word></translation></sense>`)
     .join("")}</item>`;
 const channel = (...items: string[]) => `<?xml version="1.0" encoding="UTF-8"?><channel><total>${items.length}</total>${items.join("")}</channel>`;
@@ -20,12 +21,20 @@ describe("한국어기초사전", () => {
     expect(parseTransWord("コーヒー")).toEqual([{ term: "コーヒー", reading: "コーヒー" }]);
   });
   it("뜻마다 대표 단어를 먼저 놓고, 다른 표제어는 뺀다", () => {
-    const xml = channel(item("배", ["ふね【船】。せんぱく【船舶】"]), item("배", ["なし【梨】"]), item("배추", ["はくさい【白菜】"]));
-    expect(parseSearch(xml, "배").map((c) => c.term)).toEqual(["船", "梨", "船舶"]);
+    const xml = channel(
+      item("배", ["はら【腹】。ふくぶ【腹部】", "はら【腹】。おなか【お腹】。いちょう【胃腸】"]),
+      item("배", ["ふね【船】"]),
+      item("배", ["なし【梨】"]),
+      item("배", ["はい【杯】"], "의존 명사"),
+      item("배추", ["はくさい【白菜】"]),
+    );
+    const found = cleanCandidates(parseSearch(xml, "배"));
+    expect(found.map((c) => c.term)).toEqual(["腹", "船", "梨", "杯", "腹部", "お腹", "胃腸"]);
+    expect(found.every((c) => c.pos === "noun")).toBe(true);
   });
   it("결과가 없으면 빈 목록, 오류면 공통 오류", () => {
     expect(parseSearch(channel(), "없음")).toEqual([]);
-    const error = (code: string) => () => parseSearch(`<error><error_code>${code}</error_code><message>m</message></error>`, "배");
+    const error = (code: string) => () => parseSearch(`<?xml version="1.0" encoding="UTF-8"?>\n\n\n<error><error_code>${code}</error_code><message>m</message></error>`, "배");
     expect(error("010")).toThrow(expect.objectContaining({ code: "rate_limited" }));
     expect(error("020")).toThrow(expect.objectContaining({ code: "unavailable" }));
   });

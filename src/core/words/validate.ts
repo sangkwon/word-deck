@@ -29,7 +29,7 @@ export function parseNewWord(input: Loose): NewWord {
 }
 
 /** 외부에서 온 후보 중 쓸 수 있는 것만 남기고 중복을 없앤다. */
-export function cleanCandidates(list: Candidate[], max = 6): Candidate[] {
+export function cleanCandidates(list: Candidate[], max = 8): Candidate[] {
   const seen = new Set<string>();
   const out: Candidate[] = [];
   for (const c of list) {

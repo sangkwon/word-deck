@@ -44,7 +44,7 @@ export function parseSearch(xml: string, query: string): Candidate[] {
         (s.translation ?? [])
           .filter((t) => t.trans_lang === JAPANESE && t.trans_word)
           .flatMap((t) => parseTransWord(t.trans_word!))
-          .map((w): Candidate => ({ ...w, meaningKo: query, pos: POS_MAP[i.pos ?? ""] ?? "other", note: s.definition })),
+          .map((w): Candidate => ({ ...w, meaningKo: query, pos: POS_MAP[(i.pos ?? "").replace(/\s/g, "")] ?? "other", note: s.definition })),
       ),
     );
   // 뜻마다 대표 대역어를 먼저, 나머지는 뒤에 둔다.
