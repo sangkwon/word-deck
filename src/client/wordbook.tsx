@@ -116,6 +116,9 @@ export function Wordbook({ words }: { words: Word[] }) {
                       {w.reading}
                     </span>
                     <span className="meaning">{w.meaningKo}</span>
+                    <time dateTime={w.createdAt} title="추가한 날짜">
+                      {addedOn(w.createdAt)}
+                    </time>
                   </button>
                   <button type="button" className="icon" aria-label={`${w.term} 발음 듣기`} onClick={() => speak(w.reading)}>
                     <SpeakerIcon />
@@ -131,6 +134,13 @@ export function Wordbook({ words }: { words: Word[] }) {
       </section>
     </main>
   );
+}
+
+/** 올해 추가한 단어는 월과 일만, 그 전이면 연도까지 */
+function addedOn(iso: string) {
+  const date = new Date(iso);
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString("ko-KR", { year, month: "numeric", day: "numeric" });
 }
 
 function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onLeave: (text: string, undo?: string) => void }) {
