@@ -35,6 +35,8 @@ function build(): Services {
     ? connectGemini(env.GEMINI_API_KEY, list("GEMINI_TEXT_MODELS", "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"), list("GEMINI_TTS_MODELS", "gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts"))
     : null;
 
+  const azure = env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION ? { key: env.AZURE_SPEECH_KEY, region: env.AZURE_SPEECH_REGION } : null;
+
   if (demo) {
     return {
       repo: memoryRepository(),
@@ -42,7 +44,7 @@ function build(): Services {
       dictionary: null,
       generator: demoGenerator,
       speech: demoSpeech,
-      assessor: selectAssessor("fake", { gemini: null }),
+      assessor: selectAssessor("fake", { gemini: null, azure: null }),
     };
   }
 
@@ -60,7 +62,7 @@ function build(): Services {
     dictionary: env.KRDICT_API_KEY ? krdictDictionary(env.KRDICT_API_KEY) : null,
     generator: gemini && geminiGenerator(gemini),
     speech: gemini && geminiSpeech(gemini),
-    assessor: selectAssessor(env.PRONUNCIATION_PROVIDER || "gemini", { gemini }),
+    assessor: selectAssessor(env.PRONUNCIATION_PROVIDER || (azure ? "azure" : "gemini"), { gemini, azure }),
   };
 }
 
