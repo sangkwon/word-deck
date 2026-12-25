@@ -22,6 +22,14 @@ export const toHiragana = (s: string) =>
 
 export const stripPunctuation = (s: string) => s.replace(/[^\p{L}\p{M}\p{N}ー]/gu, "");
 
+const SOUNDS_LIKE: Record<string, string> = { は: "[はわ]", へ: "[へえ]", を: "[をお]" };
+
+/** 글에 있는 히라가나가 읽기에도 차례대로 있는지. 行きました의 읽기가 いきした이면 빠진 글자가 있다. */
+export function readingFits(text: string, reading: string): boolean {
+  const pattern = stripPunctuation(text).replace(/[^\u3041-\u3096]+|[はへを]/g, (s) => SOUNDS_LIKE[s] ?? ".+");
+  return new RegExp(`^${pattern}$`, "u").test(stripPunctuation(reading));
+}
+
 export type RubyPart = { text: string; ruby: string };
 
 /**

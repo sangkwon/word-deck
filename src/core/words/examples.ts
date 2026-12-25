@@ -1,6 +1,6 @@
 import { AppError } from "../errors";
 import type { RawExample, Repository, UsageMeter, WordGenerator } from "../ports";
-import { hasHangul, isKana, stripPunctuation, toHiragana } from "../text";
+import { hasHangul, isKana, readingFits, stripPunctuation, toHiragana } from "../text";
 import type { Example, NewExample, Word } from "../types";
 
 export const EXAMPLES_PER_WORD = 2;
@@ -15,7 +15,7 @@ export function checkExample(raw: RawExample, term: string): NewExample | null {
   if (!text || text.length > 80 || /[()（）]/.test(text) || hasHangul(text) || !meaningKo) return null;
   if (segments.map((s) => s.text).join("") !== text) return null;
   // 소리 나는 글자가 있는 조각에는 가나 읽기가 있어야 비교할 수 있다.
-  if (segments.some((s) => stripPunctuation(s.text) && !isKana(s.reading))) return null;
+  if (segments.some((s) => stripPunctuation(s.text) && (!isKana(s.reading) || !readingFits(s.text, s.reading)))) return null;
 
   const targetStart = raw.targetText ? text.indexOf(raw.targetText) : -1;
   if (targetStart < 0) return null;
