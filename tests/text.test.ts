@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectInputLang, furigana, normalizeInput } from "@/core/text";
+import { detectInputLang, furigana, normalizeInput, rubyParts } from "@/core/text";
 
 describe("입력 언어", () => {
   it.each([["소금", "ko"], ["塩", "study"], ["しお", "study"], ["コーヒー", "study"], ["塩 소금", "ko"], ["salt", "unknown"], ["123", "unknown"]])("%s → %s", (q, lang) =>
@@ -17,4 +17,17 @@ describe("한자 위 읽기", () => {
     ["お腹が", "おなかが", "なか"],
     ["買い物", "かいもの", "かいもの"],
   ])("%s", (text, reading, ruby) => expect(furigana(text, reading)).toBe(ruby));
+});
+
+describe("읽기를 붙일 자리", () => {
+  const show = (text: string, reading: string) => rubyParts(text, reading).map((p) => (p.ruby ? `[${p.text}|${p.ruby}]` : p.text)).join("");
+  it.each([
+    ["図書館の", "としょかんの", "[図書館|としょかん]の"],
+    ["毎朝、", "まいあさ", "[毎朝|まいあさ]、"],
+    ["お腹が", "おなかが", "お[腹|なか]が"],
+    ["静かです。", "しずかです", "[静|しず]かです。"],
+    ["買い物", "かいもの", "[買い物|かいもの]"],
+    ["コーヒーを", "こーひーを", "コーヒーを"],
+    ["。", "", "。"],
+  ])("%s", (text, reading, out) => expect(show(text, reading)).toBe(out));
 });

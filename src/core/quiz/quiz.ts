@@ -1,3 +1,4 @@
+import { rubyParts, stripPunctuation, toHiragana, type RubyPart } from "../text";
 import type { Example, Word } from "../types";
 
 export const OPTIONS = 4;
@@ -51,4 +52,27 @@ export function makeBlankQuiz(words: Word[], random: Random = Math.random): Blan
     if (out.length === MAX_QUESTIONS) break;
   }
   return out;
+}
+
+/** 빈칸 앞뒤 글과 그 읽기. 빈칸에 들어갈 단어의 읽기는 넣지 않는다. */
+export function aroundBlank(e: Example, word: Pick<Word, "reading">): { before: RubyPart[]; after: RubyPart[] } {
+  const answer = toHiragana(stripPunctuation(word.reading));
+  const before: RubyPart[] = [];
+  const after: RubyPart[] = [];
+  let at = 0;
+  for (const s of e.segments) {
+    const start = at;
+    const end = (at += s.text.length);
+    if (end <= e.targetStart) before.push(...rubyParts(s.text, s.reading));
+    else if (start >= e.targetEnd) after.push(...rubyParts(s.text, s.reading));
+    else {
+      // 塩を(しおを)처럼 단어와 한 조각인 글은 단어의 읽기를 뺀 나머지를 쓴다. 뺄 수 없으면 읽기 없이 둔다.
+      const cut = s.reading.indexOf(answer);
+      const left = s.text.slice(0, Math.max(0, e.targetStart - start));
+      const right = s.text.slice(e.targetEnd - start);
+      before.push(...rubyParts(left, cut < 0 ? left : s.reading.slice(0, cut)));
+      after.push(...rubyParts(right, cut < 0 ? right : s.reading.slice(cut + answer.length)));
+    }
+  }
+  return { before, after };
 }

@@ -22,21 +22,34 @@ export const toHiragana = (s: string) =>
 
 export const stripPunctuation = (s: string) => s.replace(/[^\p{L}\p{M}\p{N}ー]/gu, "");
 
+export type RubyPart = { text: string; ruby: string };
+
 /**
- * 한자 위에 붙일 읽기. 앞뒤에 겹치는 가나(조사, 오쿠리가나)는 뺀다.
- * 図書館の + としょかんの → としょかん
+ * 읽기를 한자 위에만 붙이도록 나눈다. 앞뒤에 겹치는 가나(조사, 오쿠리가나)와 구두점은 읽기 없이 둔다.
+ * 図書館の, としょかんの → 図書館(としょかん) + の
  */
-export function furigana(text: string, reading: string): string {
-  const t = [...toHiragana(stripPunctuation(text))];
+export function rubyParts(text: string, reading: string): RubyPart[] {
+  const plain = toHiragana(stripPunctuation(text));
   const r = [...toHiragana(stripPunctuation(reading))];
-  if (t.join("") === r.join("")) return "";
-  while (t.length && r.length > 1 && isKana(t[t.length - 1]) && t[t.length - 1] === r[r.length - 1]) {
-    t.pop();
-    r.pop();
-  }
-  while (t.length && r.length > 1 && isKana(t[0]) && t[0] === r[0]) {
-    t.shift();
-    r.shift();
-  }
-  return r.join("");
+  if (!r.length || plain === r.join("")) return text ? [{ text, ruby: "" }] : [];
+  const chars = [...text];
+  let start = 0;
+  let end = chars.length;
+  /** 글자가 읽기와 겹치면 true. 구두점은 읽기를 쓰지 않고 넘긴다. */
+  const same = (c: string, sound: string, drop: () => void) => {
+    if (!stripPunctuation(c)) return true;
+    if (r.length < 2 || !isKana(c) || toHiragana(c) !== sound) return false;
+    drop();
+    return true;
+  };
+  while (end > start && same(chars[end - 1], r[r.length - 1], () => r.pop())) end--;
+  while (start < end && same(chars[start], r[0], () => r.shift())) start++;
+  return [
+    { text: chars.slice(0, start).join(""), ruby: "" },
+    { text: chars.slice(start, end).join(""), ruby: r.join("") },
+    { text: chars.slice(end).join(""), ruby: "" },
+  ].filter((p) => p.text);
 }
+
+/** 한자 위에 붙일 읽기만. 없으면 빈 문자열 */
+export const furigana = (text: string, reading: string) => rubyParts(text, reading).find((p) => p.ruby)?.ruby ?? "";

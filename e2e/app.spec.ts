@@ -110,8 +110,10 @@ for (const [path, unit] of [["/quiz", "문제"], ["/blank", "문장"]] as const)
 
 test("소리 문제는 답하기 전에 글자를 보여 주지 않는다", async ({ page }) => {
   await page.goto("/quiz");
+  await expect(page.locator(".card-reading")).not.toBeEmpty();
   await page.getByRole("button", { name: "소리 듣고 맞히기" }).click();
   await expect(page.locator(".card-term")).toHaveCount(0);
+  await expect(page.locator(".card-reading")).toHaveCount(0);
   await page.locator("[data-option]").first().click();
   await expect(page.locator(".card-term")).toBeVisible();
 });
