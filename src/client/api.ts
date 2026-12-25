@@ -1,0 +1,52 @@
+import type { AppErrorCode } from "@/core/errors";
+import type { AssessResult, CachedLookup } from "@/core/ports";
+import type { Candidate, Example, QuizAttempt, Word, WordSource } from "@/core/types";
+
+const MESSAGES: Record<AppErrorCode, string> = {
+  invalid_input: "입력한 내용을 확인해 주세요.",
+  bad_audio: "녹음을 읽지 못했습니다. 다시 녹음해 주세요.",
+  not_found: "이미 지워진 항목입니다. 화면을 새로 고쳐 주세요.",
+  duplicate: "이미 단어장에 있는 단어입니다.",
+  not_configured: "아직 연결되지 않은 기능입니다. 서버의 키 설정을 확인해 주세요.",
+  rate_limited: "오늘 쓸 수 있는 횟수를 다 썼습니다. 내일 다시 해 주세요.",
+  unavailable: "외부 서비스가 응답하지 않습니다. 잠시 뒤 다시 해 주세요.",
+  db_unavailable: "DB에 연결하지 못했습니다. Supabase 대시보드에서 프로젝트가 멈춰 있는지 확인해 주세요.",
+};
+
+export class ApiFailure extends Error {
+  constructor(
+    readonly code: AppErrorCode | "offline",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export const messageOf = (e: unknown) => (e instanceof Error ? e.message : "문제가 생겼습니다.");
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/${path}`, { cache: "no-store", ...init });
+  } catch {
+    throw new ApiFailure("offline", "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  }
+  if (res.ok) return res;
+  const body = (await res.json().catch(() => null)) as { code?: AppErrorCode; message?: string } | null;
+  const code = body?.code && body.code in MESSAGES ? body.code : "unavailable";
+  throw new ApiFailure(code, body?.message ?? MESSAGES[code]);
+}
+const post = (path: string, body?: unknown) =>
+  send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const api = {
+  words: async (): Promise<Word[]> => (await send("words")).json(),
+  lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
+  addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
+  deleteWord: async (id: string) => void (await send(`words/${id}`, { method: "DELETE" })),
+  makeExamples: async (wordId: string): Promise<Example[]> => (await post(`words/${wordId}/examples`)).json(),
+  exampleAudio: async (id: string): Promise<Blob> => (await post(`examples/${id}/audio`)).blob(),
+  assess: async (id: string, wav: Uint8Array<ArrayBuffer>): Promise<AssessResult> =>
+    (await send(`examples/${id}/reading`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav })).json(),
+  /** 기록은 실패해도 퀴즈를 막지 않는다. */
+  recordQuiz: (a: Omit<QuizAttempt, "correct">) => void post("quiz-attempts", a).catch(() => {}),
+};

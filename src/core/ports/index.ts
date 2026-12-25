@@ -1,0 +1,83 @@
+import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, WordSource } from "../types";
+
+/** 한국어로 찾는 사전 */
+export interface Dictionary {
+  search(query: string): Promise<Candidate[]>;
+}
+
+/** 사전에 없는 말을 찾고 예문을 만드는 생성 모델 */
+export interface WordGenerator {
+  findWords(query: string, from: "ko" | "study"): Promise<Candidate[]>;
+  /** 형식 검증 전의 예문을 돌려준다. 검증은 core가 한다. */
+  makeExamples(word: Pick<Word, "term" | "reading" | "meaningKo">, count: number): Promise<RawExample[]>;
+}
+
+export type RawExample = {
+  text: string;
+  meaningKo: string;
+  segments: Segment[];
+  /** 문장에 실제로 쓰인 단어의 모양 (활용형일 수 있음) */
+  targetText: string;
+};
+
+export interface SpeechSynthesizer {
+  /** WAV 파일 전체를 돌려준다. */
+  synthesize(text: string): Promise<Uint8Array>;
+}
+
+export type AssessInput = {
+  /** WAV, 16kHz, 모노, 16bit, 최대 20초 */
+  audio: Uint8Array;
+  lang: string;
+  segments: Segment[];
+};
+
+export type SegmentResult = {
+  verdict: "ok" | "retry" | "unknown";
+  issue?: "omitted" | "different";
+  heard?: string;
+  /** 0~100. 점수를 주는 서비스만 채운다. */
+  score?: number;
+};
+
+export type AssessResult = {
+  status: "assessed" | "no_speech";
+  /** 입력 segments와 같은 순서, 같은 개수 */
+  segments: SegmentResult[];
+  provider: string;
+  model: string;
+};
+
+/**
+ * 발음 평가. 화면과 DB는 이 인터페이스의 결과만 안다.
+ * 실패는 AppError(rate_limited | unavailable | bad_audio)로 통일한다.
+ */
+export interface PronunciationAssessor {
+  assess(input: AssessInput): Promise<AssessResult>;
+}
+
+export type CachedLookup = { candidates: Candidate[]; source: WordSource };
+
+export interface Repository {
+  listWords(): Promise<Word[]>;
+  getWord(id: string): Promise<Word | null>;
+  /** 같은 단어가 있으면 AppError("duplicate") */
+  addWord(word: NewWord): Promise<Word>;
+  deleteWord(id: string): Promise<void>;
+  saveExamples(wordId: string, examples: NewExample[]): Promise<Example[]>;
+  setExamplesStatus(wordId: string, status: ExamplesStatus): Promise<void>;
+  getExample(id: string): Promise<Example | null>;
+  loadAudio(exampleId: string): Promise<Uint8Array | null>;
+  saveAudio(exampleId: string, wav: Uint8Array): Promise<void>;
+  addQuizAttempt(attempt: QuizAttempt): Promise<void>;
+  addReadingAttempt(exampleId: string, result: AssessResult): Promise<void>;
+  getLookup(query: string): Promise<CachedLookup | null>;
+  saveLookup(query: string, lookup: CachedLookup): Promise<void>;
+}
+
+export type MeteredService = "krdict" | "gemini_text" | "gemini_tts" | "pronunciation";
+
+/** 외부 서비스의 하루 호출 수를 센다. 한도를 넘으면 AppError("rate_limited") */
+export interface UsageMeter {
+  consume(service: MeteredService): Promise<void>;
+}

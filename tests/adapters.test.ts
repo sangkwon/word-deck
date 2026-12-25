@@ -1,0 +1,85 @@
+import { ApiError, type GoogleGenAI } from "@google/genai";
+import { describe, expect, it, vi } from "vitest";
+import { geminiGenerator } from "@/adapters/gemini/generator";
+import { geminiSpeech } from "@/adapters/gemini/speech";
+import { parseSearch, parseTransWord } from "@/adapters/krdict/parse";
+import { selectAssessor } from "@/adapters/pronunciation";
+import type { AssessInput } from "@/core/ports";
+import { encodeWav } from "@/core/reading/wav";
+
+// 실제 응답이 아니라 API 안내 페이지의 구조로 만든 예시다. 키를 받으면 실제 응답으로 바꾼다.
+const item = (word: string, senses: string[]) =>
+  `<item><target_code>1</target_code><word>${word}</word><pos>명사</pos>${senses
+    .map((t) => `<sense><definition>설명</definition><translation><trans_lang>일본어</trans_lang><trans_word><![CDATA[${t}]]></trans_word></translation></sense>`)
+    .join("")}</item>`;
+const channel = (...items: string[]) => `<?xml version="1.0" encoding="UTF-8"?><channel><total>${items.length}</total>${items.join("")}</channel>`;
+
+describe("한국어기초사전", () => {
+  it("대역어에서 표기와 읽기를 나눈다", () => {
+    expect(parseTransWord("ふね【船・舟】。せんぱく【船舶】")).toEqual([{ term: "船", reading: "ふね" }, { term: "船舶", reading: "せんぱく" }]);
+    expect(parseTransWord("コーヒー")).toEqual([{ term: "コーヒー", reading: "コーヒー" }]);
+  });
+  it("뜻마다 대표 단어를 먼저 놓고, 다른 표제어는 뺀다", () => {
+    const xml = channel(item("배", ["ふね【船】。せんぱく【船舶】"]), item("배", ["なし【梨】"]), item("배추", ["はくさい【白菜】"]));
+    expect(parseSearch(xml, "배").map((c) => c.term)).toEqual(["船", "梨", "船舶"]);
+  });
+  it("결과가 없으면 빈 목록, 오류면 공통 오류", () => {
+    expect(parseSearch(channel(), "없음")).toEqual([]);
+    const error = (code: string) => () => parseSearch(`<error><error_code>${code}</error_code><message>m</message></error>`, "배");
+    expect(error("010")).toThrow(expect.objectContaining({ code: "rate_limited" }));
+    expect(error("020")).toThrow(expect.objectContaining({ code: "unavailable" }));
+  });
+});
+
+const fakeGemini = (generateContent: (req: unknown) => Promise<unknown>) => ({
+  ai: { models: { generateContent } } as unknown as GoogleGenAI,
+  textModel: "text-model",
+  ttsModel: "tts-model",
+});
+const answer = (value: unknown) => async () => ({ text: JSON.stringify(value) });
+
+describe("Gemini", () => {
+  it("형식이 틀린 답과 429를 공통 오류로 바꾼다", async () => {
+    await expect(geminiGenerator(fakeGemini(answer({ nope: 1 }))).findWords("塩", "study")).rejects.toMatchObject({ code: "unavailable" });
+    const limited = async () => { throw new ApiError({ status: 429, message: "quota" }); };
+    await expect(geminiGenerator(fakeGemini(limited)).findWords("塩", "study")).rejects.toMatchObject({ code: "rate_limited" });
+  });
+  it("WAV가 아닌 음성은 거절한다", async () => {
+    const reply = (data: Uint8Array) => fakeGemini(async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from(data).toString("base64") } }] } }] }));
+    const wav = encodeWav(new Float32Array(10));
+    expect(await geminiSpeech(reply(wav)).synthesize("塩")).toEqual(wav);
+    await expect(geminiSpeech(reply(new Uint8Array(50))).synthesize("塩")).rejects.toMatchObject({ code: "unavailable" });
+  });
+});
+
+const input: AssessInput = {
+  audio: encodeWav(new Float32Array(1600)),
+  lang: "ja-JP",
+  segments: [{ text: "公園を", reading: "こうえんを" }, { text: "散歩します。", reading: "さんぽします" }],
+};
+
+// 새 평가 구현체를 추가하면 이 목록에 넣어 같은 약속을 지키는지 확인한다.
+describe.each([
+  ["gemini", () => selectAssessor("gemini", { gemini: fakeGemini(answer({ hasSpeech: true, text: "公園を散歩します", reading: "こえんをさんぽします" })) })!],
+  ["fake", () => selectAssessor("fake", { gemini: null })!],
+])("발음 평가 공통 약속: %s", (name, make) => {
+  it("입력 조각과 같은 개수의 결과를 준다", async () => {
+    const r = await make().assess(input);
+    expect(r).toMatchObject({ status: "assessed", provider: name });
+    expect(r.segments).toHaveLength(input.segments.length);
+  });
+});
+
+describe("Gemini 발음 평가", () => {
+  it("기준 문장을 Gemini에 보내지 않는다", async () => {
+    const generate = vi.fn(answer({ hasSpeech: true, text: "公園を散歩します", reading: "こえんをさんぽします" }));
+    const r = await selectAssessor("gemini", { gemini: fakeGemini(generate) })!.assess(input);
+    expect(r.segments.map((s) => s.verdict)).toEqual(["retry", "ok"]);
+    expect(JSON.stringify(generate.mock.calls)).not.toMatch(/公園|こうえん/);
+  });
+  it("말소리가 없으면 틀림이 아니라 no_speech", async () => {
+    const r = await selectAssessor("gemini", { gemini: fakeGemini(answer({ hasSpeech: false, text: "", reading: "" })) })!.assess(input);
+    expect(r).toMatchObject({ status: "no_speech", segments: [{ verdict: "unknown" }, { verdict: "unknown" }] });
+  });
+  it("모르는 서비스 이름은 바로 알린다", () => expect(() => selectAssessor("nope", { gemini: null })).toThrow());
+});

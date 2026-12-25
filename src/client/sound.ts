@@ -1,0 +1,81 @@
+import { SPEECH_LANG } from "@/core/lang";
+import { encodeWav } from "@/core/reading/wav";
+import type { Example } from "@/core/types";
+import { api } from "./api";
+
+export const SLOW = 0.6;
+
+/** 기기 내장 음성으로 읽는다. */
+export function speak(text: string, rate = 1) {
+  if (typeof speechSynthesis === "undefined") return;
+  player?.pause();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = SPEECH_LANG;
+  u.rate = rate;
+  const voice = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === SPEECH_LANG);
+  if (voice) u.voice = voice;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+let player: HTMLAudioElement | null = null;
+let silence = "";
+
+/** iOS는 누른 순간 재생한 플레이어만 나중에 소리를 낼 수 있다. 그래서 누르자마자 무음을 튼다. */
+function unlockPlayer(): HTMLAudioElement {
+  player ??= new Audio();
+  silence ||= URL.createObjectURL(new Blob([encodeWav(new Float32Array(160))], { type: "audio/wav" }));
+  player.src = silence;
+  void player.play().catch(() => {});
+  return player;
+}
+
+export type Clip = { url: string; peaks: number[] };
+const clips = new Map<string, Promise<Clip>>();
+
+/** 예문 음성을 받아 온다. 실패도 기억해서 이 화면에서는 다시 요청하지 않는다. */
+export function loadClip(exampleId: string): Promise<Clip> {
+  let clip = clips.get(exampleId);
+  if (!clip) {
+    clip = api.exampleAudio(exampleId).then(async (blob) => ({ url: URL.createObjectURL(blob), peaks: await peaksOf(await blob.arrayBuffer()) }));
+    clips.set(exampleId, clip);
+  }
+  return clip;
+}
+
+/** 예문을 들려준다. 음성 파일이 없으면 내장 음성으로 읽고 null을 돌려준다. */
+export async function playExample(e: Pick<Example, "id" | "text">, rate = 1): Promise<Clip | null> {
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  const p = unlockPlayer();
+  const mine = p.src;
+  try {
+    const clip = await loadClip(e.id);
+    // 기다리는 사이 다른 소리를 틀었으면 끼어들지 않는다.
+    if (p.src !== mine) return clip;
+    p.src = clip.url;
+    p.preservesPitch = true;
+    p.playbackRate = rate;
+    await p.play();
+    return clip;
+  } catch {
+    speak(e.text, rate);
+    return null;
+  }
+}
+
+export const BARS = 64;
+
+export const decode = (data: ArrayBuffer, rate: number): Promise<AudioBuffer> => new OfflineAudioContext(1, 1, rate).decodeAudioData(data);
+
+/** 파형 막대 높이 (0~1) */
+export function peaksFrom(samples: Float32Array): number[] {
+  const size = Math.max(1, Math.floor(samples.length / BARS));
+  const raw = Array.from({ length: BARS }, (_, i) => {
+    let max = 0;
+    for (let j = i * size; j < Math.min(samples.length, (i + 1) * size); j++) max = Math.max(max, Math.abs(samples[j]));
+    return max;
+  });
+  const top = Math.max(...raw, 0.01);
+  return raw.map((v) => v / top);
+}
+const peaksOf = async (data: ArrayBuffer) => peaksFrom((await decode(data, 24_000)).getChannelData(0));
