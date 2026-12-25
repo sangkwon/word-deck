@@ -1,13 +1,13 @@
 import "server-only";
 import { AppError } from "@/core/errors";
 import type { SpeechSynthesizer } from "@/core/ports";
-import { call, type Gemini } from "./client";
+import { type Gemini, withModels } from "./client";
 
-export const geminiSpeech = ({ ai, ttsModel }: Gemini): SpeechSynthesizer => ({
-  synthesize: (text) =>
-    call(async () => {
+export const geminiSpeech = ({ ai, ttsModels }: Gemini): SpeechSynthesizer => ({
+  synthesize: async (text) => {
+    const { value } = await withModels(ttsModels, async (model) => {
       const res = await ai.models.generateContent({
-        model: ttsModel,
+        model,
         contents: [{ role: "user", parts: [{ text }] }],
         config: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
       });
@@ -15,5 +15,7 @@ export const geminiSpeech = ({ ai, ttsModel }: Gemini): SpeechSynthesizer => ({
       const wav = Buffer.from(data ?? "", "base64");
       if (wav.toString("latin1", 0, 4) !== "RIFF") throw new AppError("unavailable", "음성이 WAV가 아닙니다.");
       return new Uint8Array(wav);
-    }),
+    });
+    return value;
+  },
 });
