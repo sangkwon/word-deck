@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareReading } from "@/core/reading/compare";
-import { checkWav, encodeWav } from "@/core/reading/wav";
+import { checkWav, encodeWav, padWav } from "@/core/reading/wav";
 
 const LIBRARY = [
   { text: "図書館の", reading: "としょかんの" },
@@ -41,6 +41,14 @@ describe("따라 읽기 비교", () => {
 
 describe("WAV", () => {
   it("만든 파일을 그대로 확인한다", () => expect(checkWav(encodeWav(new Float32Array(16_000)))).toBe(1));
+  it("앞뒤에 무음을 붙여도 소리는 그대로다", () => {
+    const wav = encodeWav(new Float32Array(16_000).fill(0.5));
+    const padded = padWav(wav, 0.4);
+    expect(checkWav(padded)).toBeCloseTo(1.8);
+    expect(new DataView(padded.buffer).getUint32(40, true)).toBe(padded.length - 44);
+    expect(padded.subarray(44, 44 + 12_800).every((b) => b === 0)).toBe(true);
+    expect(padded.slice(44 + 12_800, -12_800)).toEqual(wav.slice(44));
+  });
   it("다른 형식과 긴 녹음은 거절한다", () => {
     expect(() => checkWav(new Uint8Array(100))).toThrow();
     expect(() => checkWav(encodeWav(new Float32Array(100), 44_100))).toThrow();
