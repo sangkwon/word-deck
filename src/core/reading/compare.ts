@@ -93,3 +93,13 @@ export function compareReading(segments: Segment[], transcript: Transcript): Seg
     return { verdict: "retry", issue: "different", heard: heardKana.slice(from, to).join("") };
   });
 }
+
+/** 문장을 다르게 나눈 단어들이 어느 조각에 속하는지. 조각마다 걸친 단어의 번호를 돌려준다. */
+export function pairWords(segments: Segment[], words: string[]): number[][] {
+  const letters = units(segments.map((s) => stripPunctuation(s.text)));
+  const wordLetters = units(words.map(stripPunctuation));
+  const pair = align(letters, wordLetters.map((u) => u.char));
+  const found = segments.map(() => new Set<number>());
+  letters.forEach((u, i) => pair[i] >= 0 && found[u.segment].add(wordLetters[pair[i]].segment));
+  return found.map((s) => [...s]);
+}

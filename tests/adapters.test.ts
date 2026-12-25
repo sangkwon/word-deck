@@ -1,5 +1,5 @@
 import { ApiError, type GoogleGenAI } from "@google/genai";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectGemini } from "@/adapters/gemini/client";
 import { geminiGenerator } from "@/adapters/gemini/generator";
 import { geminiSpeech } from "@/adapters/gemini/speech";
@@ -61,7 +61,7 @@ describe("Gemini", () => {
       if ((req as { model: string }).model.startsWith("main")) throw new ApiError({ status: 503, message: "high demand" });
       return { text: JSON.stringify({ hasSpeech: true, text: "公園を散歩します", reading: "こうえんをさんぽします" }) };
     });
-    expect((await selectAssessor("gemini", { gemini: fakeGemini(generate) })!.assess(input)).model).toBe("backup");
+    expect((await selectAssessor("gemini", { gemini: fakeGemini(generate), azure: null })!.assess(input)).model).toBe("backup");
     expect(generate).toHaveBeenCalledTimes(2);
   });
   it("방금 붐빈 모델은 다음 번에 먼저 부르지 않는다", async () => {
@@ -102,10 +102,22 @@ const input: AssessInput = {
   segments: [{ text: "公園を", reading: "こうえんを" }, { text: "散歩します。", reading: "さんぽします" }],
 };
 
+type AzureWord = [string, number, string?];
+const azureFetch = vi.fn<typeof fetch>();
+const azure = (words: AzureWord[], status = "Success", http = 200) => {
+  azureFetch.mockReset().mockImplementation(async () =>
+    Response.json({ RecognitionStatus: status, NBest: [{ Words: words.map(([Word, AccuracyScore, ErrorType = "None"]) => ({ Word, AccuracyScore, ErrorType })) }] }, { status: http }),
+  );
+  vi.stubGlobal("fetch", azureFetch);
+  return selectAssessor("azure", { gemini: null, azure: { key: "k", region: "Korea Central" } })!;
+};
+afterEach(() => vi.unstubAllGlobals());
+
 // 새 평가 구현체를 추가하면 이 목록에 넣어 같은 약속을 지키는지 확인한다.
 describe.each([
-  ["gemini", () => selectAssessor("gemini", { gemini: fakeGemini(answer({ hasSpeech: true, text: "公園を散歩します", reading: "こえんをさんぽします" })) })!],
-  ["fake", () => selectAssessor("fake", { gemini: null })!],
+  ["gemini", () => selectAssessor("gemini", { gemini: fakeGemini(answer({ hasSpeech: true, text: "公園を散歩します", reading: "こえんをさんぽします" })), azure: null })!],
+  ["azure", () => azure([["公園", 95], ["を", 90], ["散歩", 88], ["し", 92], ["ます", 97]])],
+  ["fake", () => selectAssessor("fake", { gemini: null, azure: null })!],
 ])("발음 평가 공통 약속: %s", (name, make) => {
   it("입력 조각과 같은 개수의 결과를 준다", async () => {
     const r = await make().assess(input);
@@ -114,16 +126,42 @@ describe.each([
   });
 });
 
+describe("Azure 발음 평가", () => {
+  it("기준 문장과 지역을 넣어 부른다", async () => {
+    await azure([["公園", 95]]).assess(input);
+    const [url, init] = azureFetch.mock.calls[0];
+    expect(String(url)).toBe("https://koreacentral.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=ja-JP&format=detailed");
+    const header = (init!.headers as Record<string, string>)["Pronunciation-Assessment"];
+    expect(JSON.parse(Buffer.from(header, "base64").toString())).toMatchObject({ ReferenceText: "公園を散歩します。", EnableMiscue: true });
+  });
+  it("나눈 단위가 달라도 단어 결과를 조각에 모은다", async () => {
+    const r = await azure([["えーと", 0, "Insertion"], ["公園", 95], ["を", 85], ["散歩", 30, "Mispronunciation"], ["します", 90]]).assess(input);
+    expect(r.segments).toEqual([{ verdict: "ok", score: 90 }, { verdict: "retry", issue: "different", score: 60 }]);
+  });
+  it("읽지 않은 조각은 빠뜨린 것으로 알린다", async () => {
+    const r = await azure([["公園", 95], ["を", 85], ["散歩", 0, "Omission"], ["します", 0, "Omission"]]).assess(input);
+    expect(r.segments[1]).toMatchObject({ verdict: "retry", issue: "omitted" });
+  });
+  it("말소리가 없으면 no_speech", async () => {
+    expect((await azure([], "InitialSilenceTimeout").assess(input)).status).toBe("no_speech");
+    expect((await azure([["公園を散歩します", 0, "Omission"]]).assess(input)).status).toBe("no_speech");
+  });
+  it("한도 초과와 장애를 구별한다", async () => {
+    await expect(azure([], "Success", 429).assess(input)).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(azure([], "Success", 401).assess(input)).rejects.toMatchObject({ code: "unavailable" });
+  });
+});
+
 describe("Gemini 발음 평가", () => {
   it("기준 문장을 Gemini에 보내지 않는다", async () => {
     const generate = vi.fn(answer({ hasSpeech: true, text: "公園を散歩します", reading: "こえんをさんぽします" }));
-    const r = await selectAssessor("gemini", { gemini: fakeGemini(generate) })!.assess(input);
+    const r = await selectAssessor("gemini", { gemini: fakeGemini(generate), azure: null })!.assess(input);
     expect(r.segments.map((s) => s.verdict)).toEqual(["retry", "ok"]);
     expect(JSON.stringify(generate.mock.calls)).not.toMatch(/公園|こうえん/);
   });
   it("말소리가 없으면 틀림이 아니라 no_speech", async () => {
-    const r = await selectAssessor("gemini", { gemini: fakeGemini(answer({ hasSpeech: false, text: "", reading: "" })) })!.assess(input);
+    const r = await selectAssessor("gemini", { gemini: fakeGemini(answer({ hasSpeech: false, text: "", reading: "" })), azure: null })!.assess(input);
     expect(r).toMatchObject({ status: "no_speech", segments: [{ verdict: "unknown" }, { verdict: "unknown" }] });
   });
-  it("모르는 서비스 이름은 바로 알린다", () => expect(() => selectAssessor("nope", { gemini: null })).toThrow());
+  it("모르는 서비스 이름은 바로 알린다", () => expect(() => selectAssessor("nope", { gemini: null, azure: null })).toThrow());
 });
