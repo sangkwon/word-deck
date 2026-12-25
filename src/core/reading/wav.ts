@@ -17,6 +17,18 @@ export function checkWav(bytes: Uint8Array): number {
   return (bytes.length - 44) / (WAV_RATE * 2);
 }
 
+/** checkWav를 통과한 녹음의 앞뒤에 무음을 붙인다. */
+export function padWav(bytes: Uint8Array, seconds: number): Uint8Array<ArrayBuffer> {
+  const pad = Math.round(seconds * WAV_RATE) * 2;
+  const out = new Uint8Array(bytes.length + pad * 2);
+  out.set(bytes.subarray(0, 44));
+  out.set(bytes.subarray(44), 44 + pad);
+  const v = new DataView(out.buffer);
+  v.setUint32(4, out.length - 8, true);
+  v.setUint32(40, out.length - 44, true);
+  return out;
+}
+
 export function encodeWav(samples: Float32Array, rate = WAV_RATE): Uint8Array<ArrayBuffer> {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const v = new DataView(buffer);
