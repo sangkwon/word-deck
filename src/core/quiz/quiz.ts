@@ -29,9 +29,12 @@ function pickOptions(word: Word, all: Word[], kind: "text" | "sound" | "blank", 
   return null;
 }
 
+/** 감춘 단어는 문제로 내지 않지만, 보기로는 쓸 수 있다. */
+const learning = (words: Word[]) => words.filter((w) => !w.hidden);
+
 export function makeWordQuiz(words: Word[], kind: "text" | "sound", random: Random = Math.random): WordQuestion[] {
   const out: WordQuestion[] = [];
-  for (const word of shuffle(words, random)) {
+  for (const word of shuffle(learning(words), random)) {
     const options = pickOptions(word, words, kind, random);
     if (options) out.push({ word, options });
     if (out.length === MAX_QUESTIONS) break;
@@ -41,7 +44,7 @@ export function makeWordQuiz(words: Word[], kind: "text" | "sound", random: Rand
 
 export function makeBlankQuiz(words: Word[], random: Random = Math.random): BlankQuestion[] {
   const out: BlankQuestion[] = [];
-  for (const word of shuffle(words, random)) {
+  for (const word of shuffle(learning(words), random)) {
     const example = shuffle(word.examples.filter((e) => e.isBaseForm), random)[0];
     const options = example && pickOptions(word, words, "blank", random);
     if (options) out.push({ word, options, example });

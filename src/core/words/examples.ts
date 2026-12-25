@@ -11,7 +11,8 @@ export function checkExample(raw: RawExample, term: string): NewExample | null {
   const meaningKo = raw.meaningKo.trim();
   const segments = raw.segments.map((s) => ({ text: s.text, reading: toHiragana(stripPunctuation(s.reading)) }));
 
-  if (!text || text.length > 80 || hasHangul(text) || !meaningKo) return null;
+  // 괄호는 한자 옆에 읽기를 적어 넣은 문장이다: 明日(あした)は
+  if (!text || text.length > 80 || /[()（）]/.test(text) || hasHangul(text) || !meaningKo) return null;
   if (segments.map((s) => s.text).join("") !== text) return null;
   // 소리 나는 글자가 있는 조각에는 가나 읽기가 있어야 비교할 수 있다.
   if (segments.some((s) => stripPunctuation(s.text) && !isKana(s.reading))) return null;

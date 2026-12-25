@@ -16,7 +16,7 @@ export default function Page() {
 }
 
 function Speak({ words }: { words: Word[] }) {
-  const [sentences] = useState(() => shuffle(words.flatMap((w) => w.examples)));
+  const [sentences] = useState(() => shuffle(words.filter((w) => !w.hidden).flatMap((w) => w.examples)));
   const [n, setN] = useState(0);
   if (!sentences.length) return <EmptyNotice>예문이 있는 단어가 없습니다. 단어를 추가하면 예문이 만들어집니다.</EmptyNotice>;
   const example = sentences[n];

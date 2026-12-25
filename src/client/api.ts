@@ -43,6 +43,8 @@ export const api = {
   lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
   addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
   deleteWord: async (id: string) => void (await send(`words/${id}`, { method: "DELETE" })),
+  setHidden: async (id: string, hidden: boolean) =>
+    void (await send(`words/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hidden }) })),
   makeExamples: async (wordId: string): Promise<Example[]> => (await post(`words/${wordId}/examples`)).json(),
   exampleAudio: async (id: string): Promise<Blob> => (await post(`examples/${id}/audio`)).blob(),
   assess: async (id: string, wav: Uint8Array<ArrayBuffer>): Promise<AssessResult> =>

@@ -14,7 +14,12 @@ export function Wordbook({ words }: { words: Word[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   // 폰에서는 목록과 상세를 한 화면씩 보여 준다. 넓은 화면에서는 쓰지 않는 상태다.
   const [open, setOpen] = useState(false);
-  const current = words.find((w) => w.id === selected) ?? words[0];
+  const [showHidden, setShowHidden] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
+  const { setHidden } = useWords();
+  const hiddenCount = words.filter((w) => w.hidden).length;
+  const shown = words.filter((w) => w.hidden === showHidden);
+  const current = shown.find((w) => w.id === selected) ?? shown[0];
 
   useEffect(() => {
     const close = () => setOpen(false);
@@ -31,17 +36,77 @@ export function Wordbook({ words }: { words: Word[] }) {
     window.scrollTo(0, 0);
   };
 
+  const switchList = (hidden: boolean) => {
+    setShowHidden(hidden);
+    setSelected(null);
+    setNotice(null);
+  };
+  /** 보던 단어가 목록에서 빠졌을 때. 폰에서는 목록으로 돌아간다. */
+  const leave = (text: string, undo?: string) => {
+    setNotice({ text, undo });
+    if (open) window.history.back();
+  };
+
   return (
     <main className={open && current ? "split show-detail" : "split"}>
       <section className="pane list-pane">
-        <AddWord words={words} onAdded={(w) => setSelected(w.id)} />
+        <AddWord words={words} onAdded={(w) => {
+            switchList(false);
+            setSelected(w.id);
+          }} />
         <div>
-          <h1 className="list-title">내 단어 {words.length}개</h1>
-          {words.length === 0 ? (
-            <p>아직 단어가 없습니다. 위에서 첫 단어를 추가해 보세요.</p>
+          <div className="list-head">
+            <h1 className="list-title">
+              {showHidden ? "감춘 단어" : "내 단어"} {shown.length}개
+            </h1>
+            {showHidden ? (
+              <button type="button" className="link" onClick={() => switchList(false)}>
+                내 단어 보기
+              </button>
+            ) : (
+              hiddenCount > 0 && (
+                <button type="button" className="link" onClick={() => switchList(true)}>
+                  감춘 단어 {hiddenCount}개 보기
+                </button>
+              )
+            )}
+          </div>
+          <div aria-live="polite">
+            {notice && (
+              <div className="list-notice">
+                <span>{notice.text}</span>
+                {notice.undo && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      const id = notice.undo!;
+                      setHidden(id, false).then(
+                        () => {
+                          setNotice(null);
+                          setSelected(id);
+                        },
+                        (e) => setNotice({ text: messageOf(e), undo: id }),
+                      );
+                    }}
+                  >
+                    되돌리기
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {shown.length === 0 ? (
+            <p>
+              {showHidden
+                ? "감춘 단어가 없습니다."
+                : hiddenCount
+                  ? "모두 감춘 단어입니다. 새 단어를 추가해 보세요."
+                  : "아직 단어가 없습니다. 위에서 첫 단어를 추가해 보세요."}
+            </p>
           ) : (
             <ul className="words">
-              {words.map((w) => (
+              {shown.map((w) => (
                 <li key={w.id} className={w.id === current?.id ? "on" : undefined}>
                   <button type="button" className="row" aria-pressed={w.id === current?.id} onClick={() => show(w.id)}>
                     <span lang="ja" className="term">
@@ -62,13 +127,13 @@ export function Wordbook({ words }: { words: Word[] }) {
         </div>
       </section>
       <section className="pane detail-pane" aria-label="선택한 단어">
-        {current && <Detail key={current.id} word={current} onBack={() => window.history.back()} onRemoved={() => open && window.history.back()} />}
+        {current && <Detail key={current.id} word={current} onBack={() => window.history.back()} onLeave={leave} />}
       </section>
     </main>
   );
 }
 
-function Detail({ word, onBack, onRemoved }: { word: Word; onBack: () => void; onRemoved: () => void }) {
+function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onLeave: (text: string, undo?: string) => void }) {
   return (
     <>
       <div>
@@ -91,9 +156,9 @@ function Detail({ word, onBack, onRemoved }: { word: Word; onBack: () => void; o
             발음 듣기
           </button>
         </div>
+        <Manage word={word} onLeave={onLeave} />
       </div>
       <Examples word={word} />
-      <Remove word={word} onRemoved={onRemoved} />
     </>
   );
 }
@@ -136,8 +201,9 @@ function Examples({ word }: { word: Word }) {
   );
 }
 
-function Remove({ word, onRemoved }: { word: Word; onRemoved: () => void }) {
-  const { remove } = useWords();
+/** 감추기와 삭제 */
+function Manage({ word, onLeave }: { word: Word; onLeave: (text: string, undo?: string) => void }) {
+  const { remove, setHidden } = useWords();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -146,39 +212,50 @@ function Remove({ word, onRemoved }: { word: Word; onRemoved: () => void }) {
     if (asking) cancel.current?.focus();
   }, [asking]);
 
-  if (!asking)
-    return (
-      <button type="button" className="link remove" onClick={() => setAsking(true)}>
-        단어 삭제
-      </button>
-    );
+  const run = async (action: () => Promise<void>, text: string, undo?: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      onLeave(text, undo);
+    } catch (e) {
+      setError(messageOf(e));
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="remove" role="group" aria-label="단어 삭제">
-      <p>
-        <span lang="ja">{word.term}</span> 단어와 예문, 퀴즈 기록을 지웁니다. 되돌릴 수 없습니다.
-      </p>
-      <div className="buttons">
-        <button
-          type="button"
-          className="btn pill accent"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await remove(word.id);
-              onRemoved();
-            } catch (e) {
-              setError(messageOf(e));
-              setBusy(false);
-            }
-          }}
-        >
-          삭제
-        </button>
-        <button ref={cancel} type="button" className="btn pill outline" onClick={() => setAsking(false)}>
-          취소
-        </button>
-      </div>
+    <div className="manage">
+      {asking ? (
+        <div role="group" aria-label="단어 삭제">
+          <p>
+            <span lang="ja">{word.term}</span> 단어와 예문, 퀴즈 기록을 지웁니다. 되돌릴 수 없습니다.
+          </p>
+          <div className="buttons">
+            <button type="button" className="btn pill accent" disabled={busy} onClick={() => run(() => remove(word.id), `${word.term} 단어를 삭제했습니다.`)}>
+              삭제하기
+            </button>
+            <button ref={cancel} type="button" className="btn pill outline" onClick={() => setAsking(false)}>
+              취소
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="buttons">
+          {word.hidden ? (
+            <button type="button" className="btn pill outline" disabled={busy} onClick={() => run(() => setHidden(word.id, false), `${word.term} 단어를 내 단어로 옮겼습니다.`)}>
+              다시 보이기
+            </button>
+          ) : (
+            <button type="button" className="btn pill outline" disabled={busy} onClick={() => run(() => setHidden(word.id, true), `${word.term} 단어를 감췄습니다.`, word.id)}>
+              다 외웠어요, 감추기
+            </button>
+          )}
+          <button type="button" className="btn pill outline" disabled={busy} onClick={() => setAsking(true)}>
+            삭제
+          </button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );

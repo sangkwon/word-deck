@@ -37,6 +37,8 @@ export type Word = NewWord & {
   id: string;
   lang: string;
   examplesStatus: ExamplesStatus;
+  /** 다 외워서 목록과 퀴즈에서 감춘 단어 */
+  hidden: boolean;
   createdAt: string;
   examples: Example[];
 };
