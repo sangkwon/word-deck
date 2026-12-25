@@ -5,28 +5,28 @@ import type { Example, NewExample, Word } from "../types";
 
 export const EXAMPLES_PER_WORD = 2;
 
-/** 조각과 단어 위치가 맞는 예문만 통과시킨다. 맞지 않으면 null */
-export function checkExample(raw: RawExample, term: string): NewExample | null {
-  const text = raw.text.trim();
+/** 한자 옆에 덧붙인 읽기를 지운다. 明日(あした)は → 明日は */
+const dropReadings = (s: string) => s.replace(/[(（][\u3041-\u30ff]+[)）]/g, "");
+
+/** 형식을 확인하고, 뜻이 분명한 작은 어긋남은 고친다. 쓸 수 없는 예문이면 이유를 돌려준다. */
+export function checkExample(raw: RawExample, term: string): NewExample | { reason: string } {
   const meaningKo = raw.meaningKo.trim();
-  const segments = raw.segments.map((s) => ({ text: s.text, reading: toHiragana(stripPunctuation(s.reading)) }));
+  const segments = raw.segments
+    .map((s) => ({ text: dropReadings(s.text).trim(), reading: toHiragana(stripPunctuation(s.reading)) }))
+    .filter((s) => s.text);
+  // 구두점이나 공백만 다르면 조각을 이은 글을 문장으로 쓴다.
+  const text = segments.map((s) => s.text).join("");
 
-  // 괄호는 한자 옆에 읽기를 적어 넣은 문장이다: 明日(あした)は
-  if (!text || text.length > 80 || /[()（）]/.test(text) || hasHangul(text) || !meaningKo) return null;
-  if (segments.map((s) => s.text).join("") !== text) return null;
+  if (!text || text.length > 80 || /[()（）]/.test(text) || hasHangul(text) || !meaningKo) return { reason: "문장" };
+  if (stripPunctuation(text) !== stripPunctuation(dropReadings(raw.text))) return { reason: "조각이 문장과 다름" };
   // 소리 나는 글자가 있는 조각에는 가나 읽기가 있어야 비교할 수 있다.
-  if (segments.some((s) => stripPunctuation(s.text) && (!isKana(s.reading) || !readingFits(s.text, s.reading)))) return null;
+  const bad = segments.find((s) => stripPunctuation(s.text) && (!isKana(s.reading) || !readingFits(s.text, s.reading)));
+  if (bad) return { reason: `읽기 ${bad.text}:${bad.reading}` };
 
-  const targetStart = raw.targetText ? text.indexOf(raw.targetText) : -1;
-  if (targetStart < 0) return null;
-  return {
-    text,
-    meaningKo,
-    segments,
-    targetStart,
-    targetEnd: targetStart + raw.targetText.length,
-    isBaseForm: raw.targetText === term,
-  };
+  const target = [dropReadings(raw.targetText).trim(), term].find((t) => t && text.includes(t));
+  if (!target) return { reason: `단어 없음 ${raw.targetText}` };
+  const targetStart = text.indexOf(target);
+  return { text, meaningKo, segments, targetStart, targetEnd: targetStart + target.length, isBaseForm: target === term };
 }
 
 type Deps = {
@@ -45,7 +45,8 @@ export async function createExamples(word: Word, { repo, usage, generator }: Dep
       await usage.consume("gemini_text");
       for (const raw of await generator.makeExamples(word, EXAMPLES_PER_WORD)) {
         const ok = checkExample(raw, word.term);
-        if (ok && good.size < EXAMPLES_PER_WORD) good.set(ok.text, ok);
+        if ("reason" in ok) console.warn(`예문 버림 (${ok.reason})`, raw.text.slice(0, 80));
+        else if (good.size < EXAMPLES_PER_WORD) good.set(ok.text, ok);
       }
     }
     if (!good.size) throw new AppError("unavailable", "예문을 만들지 못했습니다.");

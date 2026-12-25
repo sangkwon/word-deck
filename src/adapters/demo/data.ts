@@ -23,7 +23,7 @@ const toCandidate = ([term, reading, meaningKo, pos, note]: Row): Candidate => (
 
 const toExample = ([term, , , , , parts, meaningKo]: Row): NewExample => {
   const segments = parts.split("|").map((p) => ({ text: p.split(":")[0], reading: p.split(":")[1] }));
-  return checkExample({ text: segments.map((s) => s.text).join(""), meaningKo, segments, targetText: term }, term)!;
+  return checkExample({ text: segments.map((s) => s.text).join(""), meaningKo, segments, targetText: term }, term) as NewExample;
 };
 
 export const seedWords = SEED.map((r) => ({ candidate: toCandidate(r), example: toExample(r) }));

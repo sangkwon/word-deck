@@ -65,12 +65,19 @@ describe("예문", () => {
     expect(checkExample(raw, "塩")).toMatchObject({ targetStart: 0, targetEnd: 1, isBaseForm: true });
     expect(checkExample({ ...raw, targetText: "入れて" }, "入れる")).toMatchObject({ targetStart: 2, targetEnd: 5, isBaseForm: false });
   });
-  it("조각이 문장과 다르거나 단어가 없으면 버린다", () => {
-    expect(checkExample({ ...raw, segments: raw.segments.slice(1) }, "塩")).toBeNull();
-    expect(checkExample({ ...raw, targetText: "砂糖" }, "塩")).toBeNull();
-    const ruby = "塩(しお)を";
-    expect(checkExample({ ...raw, text: ruby + raw.segments[1].text, segments: [{ text: ruby, reading: "しおを" }, raw.segments[1]] }, "塩")).toBeNull();
-    expect(checkExample({ ...raw, segments: [{ text: "塩を", reading: "塩を" }, raw.segments[1]] }, "塩")).toBeNull();
+  it("조각이 문장과 다르거나, 단어가 없거나, 읽기가 틀리면 버린다", () => {
+    const rejected = (change: object) => expect(checkExample({ ...raw, ...change }, "塩")).toHaveProperty("reason");
+    rejected({ segments: raw.segments.slice(1) });
+    rejected({ text: "砂糖を入れてください。", segments: [{ text: "砂糖を", reading: "さとうを" }, raw.segments[1]], targetText: "塩" });
+    rejected({ segments: [{ text: "塩を", reading: "塩を" }, raw.segments[1]] });
+    rejected({ segments: [{ text: "塩を", reading: "しお" }, raw.segments[1]] });
+  });
+  it("괄호로 덧붙인 읽기와 구두점 차이는 고쳐서 쓴다", () => {
+    const [first, second] = raw.segments;
+    const good = checkExample(raw, "塩");
+    expect(checkExample({ ...raw, text: `塩(しお)を${second.text}`, segments: [{ text: "塩（しお）を", reading: "しおを" }, second], targetText: "塩(しお)" }, "塩")).toEqual(good);
+    expect(checkExample({ ...raw, text: raw.text.replace("。", ""), segments: [first, second] }, "塩")).toEqual(good);
+    expect(checkExample({ ...raw, targetText: "x" }, "塩")).toEqual(good);
   });
 
   const word = async (repo = memoryRepository()) => ({ repo, word: (await repo.addWord({ ...salt, source: "manual" })) as Word });
@@ -78,7 +85,7 @@ describe("예문", () => {
 
   it("한 번 틀리면 다시 만들어 저장한다", async () => {
     const { repo, word: w } = await word();
-    const makeExamples = vi.fn().mockResolvedValueOnce([{ ...raw, targetText: "x" }]).mockResolvedValueOnce([raw]);
+    const makeExamples = vi.fn().mockResolvedValueOnce([{ ...raw, segments: [] }]).mockResolvedValueOnce([raw]);
     await createExamples(w, { repo, usage, generator: { findWords: async () => [], makeExamples } });
     expect(await repo.getWord(w.id)).toMatchObject({ examplesStatus: "ready", examples: [{ text: raw.text }] });
   });
