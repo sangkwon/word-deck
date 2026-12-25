@@ -54,6 +54,8 @@ test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 
 
 test("외운 단어를 감추면 목록과 퀴즈에서 빠지고, 다시 꺼낼 수 있다", async ({ page }) => {
   await page.goto("/");
+  const today = new Date().toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
+  await expect(page.getByRole("button", { name: `散歩 さんぽ 산책 ${today}` })).toBeVisible();
   await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
   await page.getByRole("button", { name: "다 외웠어요, 감추기" }).click();
   await expect(page.getByText("散歩 단어를 감췄습니다.")).toBeVisible();

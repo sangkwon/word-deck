@@ -112,6 +112,7 @@ a { color: var(--ink); }
 .words .term { min-width: 88px; font-size: 26px; }
 .words .reading { min-width: 80px; font-size: 15px; color: var(--muted); }
 .words .meaning { flex: 1 1 60px; }
+.words time { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
 .detail-pane { display: flex; flex-direction: column; gap: 72px; background: var(--blush); }
 .back { display: none; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 20px; padding: 0; border: 0; background: none; font-weight: 600; }
