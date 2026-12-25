@@ -20,8 +20,8 @@ export function geminiAssessor(gemini: Gemini): PronunciationAssessor {
   return {
     async assess({ audio, segments }) {
       const data = Buffer.from(audio).toString("base64");
-      const heard = await generateJson(gemini, TRANSCRIBE, [{ inlineData: { mimeType: "audio/wav", data } }], Heard);
-      const meta = { provider: "gemini", model: gemini.textModel };
+      const { value: heard, model } = await generateJson(gemini, TRANSCRIBE, [{ inlineData: { mimeType: "audio/wav", data } }], Heard);
+      const meta = { provider: "gemini", model };
       if (!heard.hasSpeech || !stripPunctuation(heard.reading))
         return { ...meta, status: "no_speech", segments: segments.map(() => ({ verdict: "unknown" as const })) };
       return { ...meta, status: "assessed", segments: compareReading(segments, heard) };

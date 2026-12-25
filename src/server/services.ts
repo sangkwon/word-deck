@@ -26,11 +26,13 @@ const limit = (name: string, fallback: number) => {
   return n;
 };
 
+const list = (name: string, fallback: string) => (process.env[name] || fallback).split(",").map((s) => s.trim()).filter(Boolean);
+
 function build(): Services {
   const env = process.env;
   const demo = env.WORD_DECK_DEMO === "1";
   const gemini = env.GEMINI_API_KEY
-    ? connectGemini(env.GEMINI_API_KEY, env.GEMINI_TEXT_MODEL || "gemini-3.8-flash", env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts")
+    ? connectGemini(env.GEMINI_API_KEY, list("GEMINI_TEXT_MODELS", "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"), list("GEMINI_TTS_MODELS", "gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts"))
     : null;
 
   if (demo) {

@@ -35,10 +35,10 @@ const EXAMPLE = `당신은 한국인 학습자를 위한 일본어 교사입니�
 export function geminiGenerator(gemini: Gemini): WordGenerator {
   return {
     async findWords(query, from) {
-      return (await generateJson(gemini, FIND, [{ text: JSON.stringify({ from, query }) }], Words)).words;
+      return (await generateJson(gemini, FIND, [{ text: JSON.stringify({ from, query }) }], Words)).value.words;
     },
     async makeExamples({ term, reading, meaningKo }, count) {
-      return (await generateJson(gemini, EXAMPLE, [{ text: JSON.stringify({ term, reading, meaningKo, count }) }], Examples)).examples;
+      return (await generateJson(gemini, EXAMPLE, [{ text: JSON.stringify({ term, reading, meaningKo, count }) }], Examples)).value.examples;
     },
   };
 }

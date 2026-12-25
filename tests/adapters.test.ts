@@ -42,8 +42,8 @@ describe("한국어기초사전", () => {
 
 const fakeGemini = (generateContent: (req: unknown) => Promise<unknown>) => ({
   ai: { models: { generateContent } } as unknown as GoogleGenAI,
-  textModel: "text-model",
-  ttsModel: "tts-model",
+  textModels: ["main", "backup"],
+  ttsModels: ["tts"],
 });
 const answer = (value: unknown) => async () => ({ text: JSON.stringify(value) });
 
@@ -52,6 +52,19 @@ describe("Gemini", () => {
     await expect(geminiGenerator(fakeGemini(answer({ nope: 1 }))).findWords("塩", "study")).rejects.toMatchObject({ code: "unavailable" });
     const limited = async () => { throw new ApiError({ status: 429, message: "quota" }); };
     await expect(geminiGenerator(fakeGemini(limited)).findWords("塩", "study")).rejects.toMatchObject({ code: "rate_limited" });
+  });
+  it("붐비면 다음 모델로 넘어가고, 실제로 답한 모델을 기록한다", async () => {
+    const generate = vi.fn(async (req: unknown) => {
+      if ((req as { model: string }).model === "main") throw new ApiError({ status: 503, message: "high demand" });
+      return { text: JSON.stringify({ hasSpeech: true, text: "公園を散歩します", reading: "こうえんをさんぽします" }) };
+    });
+    expect((await selectAssessor("gemini", { gemini: fakeGemini(generate) })!.assess(input)).model).toBe("backup");
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+  it("키가 잘못된 오류는 다른 모델로 다시 시도하지 않는다", async () => {
+    const generate = vi.fn(async () => { throw new ApiError({ status: 403, message: "key" }); });
+    await expect(geminiGenerator(fakeGemini(generate)).findWords("塩", "study")).rejects.toMatchObject({ code: "unavailable" });
+    expect(generate).toHaveBeenCalledTimes(1);
   });
   it("WAV가 아닌 음성은 거절한다", async () => {
     const reply = (data: Uint8Array) => fakeGemini(async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from(data).toString("base64") } }] } }] }));
