@@ -68,6 +68,8 @@ describe("예문", () => {
   it("조각이 문장과 다르거나 단어가 없으면 버린다", () => {
     expect(checkExample({ ...raw, segments: raw.segments.slice(1) }, "塩")).toBeNull();
     expect(checkExample({ ...raw, targetText: "砂糖" }, "塩")).toBeNull();
+    const ruby = "塩(しお)を";
+    expect(checkExample({ ...raw, text: ruby + raw.segments[1].text, segments: [{ text: ruby, reading: "しおを" }, raw.segments[1]] }, "塩")).toBeNull();
     expect(checkExample({ ...raw, segments: [{ text: "塩を", reading: "塩を" }, raw.segments[1]] }, "塩")).toBeNull();
   });
 

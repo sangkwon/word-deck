@@ -64,6 +64,7 @@ export interface Repository {
   /** 같은 단어가 있으면 AppError("duplicate") */
   addWord(word: NewWord): Promise<Word>;
   deleteWord(id: string): Promise<void>;
+  setHidden(id: string, hidden: boolean): Promise<void>;
   saveExamples(wordId: string, examples: NewExample[]): Promise<Example[]>;
   setExamplesStatus(wordId: string, status: ExamplesStatus): Promise<void>;
   getExample(id: string): Promise<Example | null>;

@@ -7,7 +7,7 @@ import type { Example, ExamplesStatus, NewExample, Pos, Segment, Word, WordSourc
 import { currentUserId } from "./client";
 
 const BUCKET = "example-audio";
-const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, created_at";
+const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, hidden_at, created_at";
 const EXAMPLE_COLUMNS = "id, text, meaning_ko, segments, target_start, target_end, is_base_form, audio_path, created_at";
 
 type ExampleRow = {
@@ -30,6 +30,7 @@ type WordRow = {
   pos: Pos;
   source: WordSource;
   examples_status: ExamplesStatus;
+  hidden_at: string | null;
   created_at: string;
   examples?: ExampleRow[];
 };
@@ -54,6 +55,7 @@ const toWord = (r: WordRow): Word => ({
   pos: r.pos,
   source: r.source,
   examplesStatus: r.examples_status,
+  hidden: r.hidden_at !== null,
   createdAt: r.created_at,
   examples: (r.examples ?? []).map(toExample),
 });
@@ -107,6 +109,11 @@ export function supabaseRepository(db: SupabaseClient): Repository {
       const paths = (rows ?? []).map((r) => r.audio_path as string);
       // 파일 정리는 실패해도 단어 삭제를 되돌리지 않는다.
       if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => {});
+    },
+    async setHidden(id, hidden) {
+      await run(
+        db.from("words").update({ hidden_at: hidden ? new Date().toISOString() : null }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id),
+      );
     },
     async saveExamples(wordId, examples: NewExample[]) {
       const rows = await run(

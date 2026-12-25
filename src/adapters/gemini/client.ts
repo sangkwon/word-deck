@@ -10,7 +10,8 @@ export type Gemini = { ai: GoogleGenAI; textModels: string[]; ttsModels: string[
 const ATTEMPT_TIMEOUT = 18_000;
 
 export const connectGemini = (apiKey: string, textModels: string[], ttsModels: string[]): Gemini => ({
-  ai: new GoogleGenAI({ apiKey, httpOptions: { timeout: ATTEMPT_TIMEOUT } }),
+  // SDK 기본값인 v1에는 음성 합성 설정(speechConfig)이 없다.
+  ai: new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", timeout: ATTEMPT_TIMEOUT } }),
   textModels,
   ttsModels,
 });
@@ -24,18 +25,31 @@ function toAppError(cause: unknown): AppError {
   return new AppError(limited ? "rate_limited" : "unavailable", "Gemini 호출 실패", { cause });
 }
 
+const COOLDOWN = 3 * 60_000;
+/** 방금 실패한 모델은 잠시 뒤로 미뤄, 부를 때마다 시간 초과를 기다리지 않게 한다. */
+const busyUntil = new Map<string, number>();
+const byAvailability = (models: string[]) => {
+  const busy = (m: string) => (busyUntil.get(m) ?? 0) > Date.now();
+  return [...models.filter((m) => !busy(m)), ...models.filter(busy)];
+};
+
 export async function withModels<T>(models: string[], run: (model: string) => Promise<T>): Promise<{ value: T; model: string }> {
-  let first: unknown;
-  for (const model of models) {
+  const errors: AppError[] = [];
+  for (const model of byAvailability(models)) {
     try {
-      return { value: await run(model), model };
+      const value = await run(model);
+      busyUntil.delete(model);
+      return { value, model };
     } catch (e) {
-      first ??= e;
-      if (!isTemporary(e)) throw toAppError(e);
+      const error = toAppError(e);
+      if (!isTemporary(e)) throw error;
+      errors.push(error);
+      busyUntil.set(model, Date.now() + COOLDOWN);
       console.warn(`Gemini ${model} 실패`, e instanceof Error ? e.message.slice(0, 200) : e);
     }
   }
-  throw toAppError(first);
+  // 모든 모델이 한도에 닿았을 때만 한도 초과로 알린다. 하나라도 붐빈 것이면 잠시 뒤에 될 수 있다.
+  throw errors.find((e) => e.code !== "rate_limited") ?? errors[0];
 }
 
 /** 정해진 형식의 JSON으로 답을 받는다. 실제로 답한 모델 이름도 함께 준다. */

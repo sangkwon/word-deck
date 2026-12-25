@@ -4,7 +4,7 @@ import type { Example, Pos, Word } from "@/core/types";
 
 const example = (term: string, isBaseForm = true): Example => ({ id: term, text: term, meaningKo: "", segments: [], targetStart: 0, targetEnd: term.length, isBaseForm, hasAudio: false });
 const word = (term: string, reading: string, meaningKo: string, pos: Pos = "noun", examples = [example(term)]): Word => ({
-  id: term, lang: "ja", term, reading, meaningKo, pos, source: "manual", examplesStatus: "ready", createdAt: "", examples,
+  id: term, lang: "ja", term, reading, meaningKo, pos, source: "manual", examplesStatus: "ready", hidden: false, createdAt: "", examples,
 });
 const WORDS = [
   word("橋", "はし", "다리"), word("箸", "はし", "젓가락"), word("足", "あし", "다리"), word("猫", "ねこ", "고양이"),
@@ -33,6 +33,13 @@ describe("퀴즈 출제", () => {
     for (const quiz of many(() => makeBlankQuiz(WORDS))) {
       expect(quiz).toHaveLength(6);
       expect(quiz.every((q) => q.example.isBaseForm)).toBe(true);
+    }
+  });
+  it("감춘 단어는 보기로만 쓴다", () => {
+    const [hidden, ...rest] = WORDS.slice(3).map((w, i) => ({ ...w, hidden: i === 0 }));
+    for (const quiz of many(() => makeWordQuiz([hidden, ...rest], "text"))) {
+      expect(quiz.map((q) => q.word)).not.toContain(hidden);
+      expect(quiz).toHaveLength(3);
     }
   });
   it("단어가 모자라면 문제를 내지 않는다", () => expect(makeWordQuiz(WORDS.slice(0, 3), "text")).toEqual([]));

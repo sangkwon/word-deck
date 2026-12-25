@@ -14,7 +14,7 @@ export function memoryRepository(): Repository {
 
   const add = (w: NewWord): Word => {
     if ([...words.values()].some((x) => x.term === w.term && x.reading === w.reading)) throw new AppError("duplicate");
-    const word: Word = { ...w, id: crypto.randomUUID(), lang: STUDY_LANG, examplesStatus: "pending", createdAt: new Date(clock++).toISOString(), examples: [] };
+    const word: Word = { ...w, id: crypto.randomUUID(), lang: STUDY_LANG, examplesStatus: "pending", hidden: false, createdAt: new Date(clock++).toISOString(), examples: [] };
     words.set(word.id, word);
     return word;
   };
@@ -32,6 +32,10 @@ export function memoryRepository(): Repository {
     getWord: async (id) => words.get(id) ?? null,
     addWord: async (w) => add(w),
     deleteWord: async (id) => void words.delete(id),
+    setHidden: async (id, hidden) => {
+      const w = words.get(id);
+      if (w) w.hidden = hidden;
+    },
     saveExamples: async (id, list) => attach(words.get(id)!, list),
     setExamplesStatus: async (id, status) => {
       const w = words.get(id);

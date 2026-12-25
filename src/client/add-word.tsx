@@ -29,7 +29,8 @@ export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) 
   // 답을 기다리는 사이 입력이 바뀌면 늦게 온 답은 버린다.
   const request = useRef(0);
 
-  const has = (c: Candidate) => words.some((w) => w.term === c.term && w.reading === c.reading);
+  const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading);
+  const has = (c: Candidate) => saved(c) !== undefined;
   const reset = (message: string) => {
     request.current++;
     setBusy(false);
@@ -130,7 +131,7 @@ export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) 
                   <SpeakerIcon />
                 </button>
                 {has(c) ? (
-                  <span className="added">추가됨</span>
+                  <span className="added">{saved(c)?.hidden ? "감춘 단어" : "추가됨"}</span>
                 ) : (
                   <>
                     <button type="button" className="link" aria-label={`${c.term} 고치기`} disabled={busy} onClick={() => setDraft({ ...c, source: found.source })}>

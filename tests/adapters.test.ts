@@ -1,5 +1,6 @@
 import { ApiError, type GoogleGenAI } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
+import { connectGemini } from "@/adapters/gemini/client";
 import { geminiGenerator } from "@/adapters/gemini/generator";
 import { geminiSpeech } from "@/adapters/gemini/speech";
 import { parseSearch, parseTransWord } from "@/adapters/krdict/parse";
@@ -42,9 +43,11 @@ describe("한국어기초사전", () => {
 
 const fakeGemini = (generateContent: (req: unknown) => Promise<unknown>) => ({
   ai: { models: { generateContent } } as unknown as GoogleGenAI,
-  textModels: ["main", "backup"],
+  // 붐빈 모델을 기억하는 상태가 테스트끼리 섞이지 않게 이름을 매번 바꾼다.
+  textModels: [`main${++names}`, "backup"],
   ttsModels: ["tts"],
 });
+let names = 0;
 const answer = (value: unknown) => async () => ({ text: JSON.stringify(value) });
 
 describe("Gemini", () => {
@@ -55,11 +58,30 @@ describe("Gemini", () => {
   });
   it("붐비면 다음 모델로 넘어가고, 실제로 답한 모델을 기록한다", async () => {
     const generate = vi.fn(async (req: unknown) => {
-      if ((req as { model: string }).model === "main") throw new ApiError({ status: 503, message: "high demand" });
+      if ((req as { model: string }).model.startsWith("main")) throw new ApiError({ status: 503, message: "high demand" });
       return { text: JSON.stringify({ hasSpeech: true, text: "公園を散歩します", reading: "こうえんをさんぽします" }) };
     });
     expect((await selectAssessor("gemini", { gemini: fakeGemini(generate) })!.assess(input)).model).toBe("backup");
     expect(generate).toHaveBeenCalledTimes(2);
+  });
+  it("방금 붐빈 모델은 다음 번에 먼저 부르지 않는다", async () => {
+    const asked: string[] = [];
+    const gemini = fakeGemini(async (req) => {
+      const { model } = req as { model: string };
+      asked.push(model.replace(/\d+$/, ""));
+      if (model.startsWith("main")) throw new ApiError({ status: 503, message: "high demand" });
+      return { text: '{"words":[]}' };
+    });
+    await geminiGenerator(gemini).findWords("塩", "study");
+    await geminiGenerator(gemini).findWords("塩", "study");
+    expect(asked).toEqual(["main", "backup", "backup"]);
+  });
+  it("음성 합성은 speechConfig를 받는 v1beta로 보낸다", async () => {
+    const wav = Buffer.from(encodeWav(new Float32Array(10))).toString("base64");
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ candidates: [{ content: { parts: [{ inlineData: { data: wav } }] } }] }));
+    await geminiSpeech(connectGemini("key", ["text"], ["tts-model"])).synthesize("塩");
+    expect(String(fetch.mock.calls[0][0])).toContain("/v1beta/models/tts-model:generateContent");
+    fetch.mockRestore();
   });
   it("키가 잘못된 오류는 다른 모델로 다시 시도하지 않는다", async () => {
     const generate = vi.fn(async () => { throw new ApiError({ status: 403, message: "key" }); });

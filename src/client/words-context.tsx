@@ -10,6 +10,7 @@ type Store = {
   reload: () => void;
   add: (w: Candidate & { source: WordSource }) => Promise<Word>;
   remove: (id: string) => Promise<void>;
+  setHidden: (id: string, hidden: boolean) => Promise<void>;
   /** 예문을 만드는 중인 단어 */
   making: ReadonlySet<string>;
   makeExamples: (id: string) => Promise<void>;
@@ -65,12 +66,16 @@ export function WordsProvider({ children }: { children: ReactNode }) {
         void makeExamples(word.id);
         return word;
       },
+      setHidden: async (id, hidden) => {
+        await api.setHidden(id, hidden);
+        patch(id, { hidden });
+      },
       remove: async (id) => {
         await api.deleteWord(id);
         setWords((list) => list?.filter((w) => w.id !== id) ?? null);
       },
     }),
-    [words, error, making, makeExamples, load],
+    [words, error, making, makeExamples, load, patch],
   );
   return <Context value={store}>{children}</Context>;
 }
