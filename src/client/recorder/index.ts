@@ -6,7 +6,7 @@ export type Recorder = { stop: () => void; cancel: () => void; result: Promise<R
 
 export function micMessage(e: unknown): string {
   const name = e instanceof DOMException ? e.name : "";
-  if (name === "NotAllowedError") return "마이크 사용을 허용해 주세요. 브라우저의 사이트 설정에서 바꿀 수 있습니다.";
+  if (name === "NotAllowedError") return "마이크 사용을 허용해 주세요. 브라우저나 휴대폰 설정에서 바꿀 수 있습니다.";
   if (name === "NotFoundError") return "연결된 마이크를 찾지 못했습니다.";
   return "녹음하지 못했습니다. 다시 해 주세요.";
 }
