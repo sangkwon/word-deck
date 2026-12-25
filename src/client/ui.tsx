@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { rubyParts, type RubyPart } from "@/core/text";
 
 const PAGES = [
   ["/", "단어장"],
@@ -36,6 +37,22 @@ export function SpeakerIcon() {
     </svg>
   );
 }
+
+/** 한자 위에 읽기를 붙인 글 */
+export function Ruby({ parts }: { parts: RubyPart[] }) {
+  return parts.map((p, i) =>
+    p.ruby ? (
+      <ruby key={i}>
+        {p.text}
+        <rt>{p.ruby}</rt>
+      </ruby>
+    ) : (
+      <span key={i}>{p.text}</span>
+    ),
+  );
+}
+
+export const WordRuby = ({ word }: { word: { term: string; reading: string } }) => <Ruby parts={rubyParts(word.term, word.reading)} />;
 
 export function EmptyNotice({ children }: { children: ReactNode }) {
   return (

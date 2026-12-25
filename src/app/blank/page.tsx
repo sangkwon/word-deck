@@ -2,9 +2,9 @@
 
 import { useQuiz } from "@/client/quiz";
 import { playExample } from "@/client/sound";
-import { EmptyNotice, SpeakerIcon } from "@/client/ui";
+import { EmptyNotice, Ruby, SpeakerIcon, WordRuby } from "@/client/ui";
 import { WithWords } from "@/client/words-context";
-import { makeBlankQuiz } from "@/core/quiz/quiz";
+import { aroundBlank, makeBlankQuiz } from "@/core/quiz/quiz";
 import type { Word } from "@/core/types";
 
 export default function Page() {
@@ -16,6 +16,7 @@ function Blank({ words }: { words: Word[] }) {
   if (!q.question) return <EmptyNotice>단어가 4개 이상이고 예문이 있어야 빈칸 채우기를 할 수 있습니다.</EmptyNotice>;
   const { word, options, example: e } = q.question;
   const done = q.picked !== null;
+  const { before, after } = aroundBlank(e, word);
 
   return (
     <main className="stack">
@@ -25,9 +26,9 @@ function Blank({ words }: { words: Word[] }) {
         </div>
         <h1>빈칸에 들어갈 단어를 고르세요</h1>
         <div lang="ja" className="sentence">
-          {e.text.slice(0, e.targetStart)}
-          <span className={done ? "slot filled" : "slot"}>{done ? word.term : <span className="sr-only">빈칸</span>}</span>
-          {e.text.slice(e.targetEnd)}
+          <Ruby parts={before} />
+          <span className={done ? "slot filled" : "slot"}>{done ? <WordRuby word={word} /> : <span className="sr-only">빈칸</span>}</span>
+          <Ruby parts={after} />
         </div>
         <div className="translation">{e.meaningKo}</div>
         <button type="button" className="btn pill outline" style={{ visibility: done ? "visible" : "hidden" }} onClick={() => void playExample(e)}>
@@ -46,7 +47,7 @@ function Blank({ words }: { words: Word[] }) {
                     {i + 1}
                   </span>
                   <span lang="ja" className="term">
-                    {o.term}
+                    <WordRuby word={o} />
                   </span>
                   <span className="tag">{state === "right" ? "정답" : state === "wrong" ? "내가 고른 답" : ""}</span>
                 </button>

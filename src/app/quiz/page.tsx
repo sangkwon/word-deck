@@ -33,7 +33,7 @@ function Quiz({ words, mode, setMode }: { words: Word[]; mode: Mode; setMode: (m
             {(mode === "text" || done) && (
               <>
                 <div lang="ja" className="card-reading">
-                  {done && word.reading !== word.term ? word.reading : ""}
+                  {word.reading !== word.term ? word.reading : ""}
                 </div>
                 <div lang="ja" className="card-term" style={{ "--chars": [...word.term].length } as React.CSSProperties}>
                   {word.term}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeBlankQuiz, makeWordQuiz } from "@/core/quiz/quiz";
+import { aroundBlank, makeBlankQuiz, makeWordQuiz } from "@/core/quiz/quiz";
 import type { Example, Pos, Word } from "@/core/types";
 
 const example = (term: string, isBaseForm = true): Example => ({ id: term, text: term, meaningKo: "", segments: [], targetStart: 0, targetEnd: term.length, isBaseForm, hasAudio: false });
@@ -43,4 +43,19 @@ describe("퀴즈 출제", () => {
     }
   });
   it("단어가 모자라면 문제를 내지 않는다", () => expect(makeWordQuiz(WORDS.slice(0, 3), "text")).toEqual([]));
+});
+
+describe("빈칸 앞뒤의 읽기", () => {
+  const show = (segments: [string, string][], term: string, reading: string) => {
+    const text = segments.map(([t]) => t).join("");
+    const at = text.indexOf(term);
+    const e = { ...example(term), text, segments: segments.map(([text, reading]) => ({ text, reading })), targetStart: at, targetEnd: at + term.length };
+    const { before, after } = aroundBlank(e, { reading });
+    const line = (parts: typeof before) => parts.map((p) => (p.ruby ? `[${p.text}|${p.ruby}]` : p.text)).join("");
+    return `${line(before)}__${line(after)}`;
+  };
+  it("단어와 한 조각인 조사는 남기고 답의 읽기는 뺀다", () =>
+    expect(show([["駅で", "えきで"], ["切符を", "きっぷを"], ["買いました。", "かいました"]], "切符", "きっぷ")).toBe("[駅|えき]で__を[買|か]いました。"));
+  it("단어와 붙은 한자에도 읽기를 단다", () => expect(show([["夏旅行中。", "なつりょこうちゅう"]], "旅行", "りょこう")).toBe("[夏|なつ]__[中|ちゅう]。"));
+  it("단어의 읽기를 찾을 수 없으면 읽기 없이 둔다", () => expect(show([["夏旅行中", "なつたびちゅう"]], "旅行", "りょこう")).toBe("夏__中"));
 });
