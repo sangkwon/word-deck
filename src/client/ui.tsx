@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+
+const PAGES = [
+  ["/", "단어장"],
+  ["/quiz", "단어 퀴즈"],
+  ["/blank", "빈칸 채우기"],
+  ["/speak", "따라 읽기"],
+] as const;
+
+export function Header() {
+  const path = usePathname();
+  return (
+    <header className="header">
+      <div className="brand">일본어 단어장</div>
+      <nav aria-label="주요 화면">
+        {PAGES.map(([href, label]) => (
+          <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </header>
+  );
+}
+
+export function SpeakerIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6" />
+      <path d="M18 6.5a8 8 0 0 1 0 11" />
+    </svg>
+  );
+}
+
+export function EmptyNotice({ children }: { children: ReactNode }) {
+  return (
+    <main className="notice">
+      <p>{children}</p>
+      <Link href="/" className="btn dark">
+        단어장으로 가기
+      </Link>
+    </main>
+  );
+}

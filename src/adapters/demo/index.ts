@@ -1,0 +1,75 @@
+import { AppError } from "@/core/errors";
+import { STUDY_LANG } from "@/core/lang";
+import type { CachedLookup, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
+import { encodeWav } from "@/core/reading/wav";
+import type { Example, NewExample, NewWord, Word } from "@/core/types";
+import { demoDictionary, seedWords } from "./data";
+
+/** 키 없이 화면을 돌려 보기 위한 메모리 저장소. 서버를 끄면 사라진다. */
+export function memoryRepository(): Repository {
+  const words = new Map<string, Word>();
+  const audio = new Map<string, Uint8Array>();
+  const lookups = new Map<string, CachedLookup>();
+  let clock = Date.now();
+
+  const add = (w: NewWord): Word => {
+    if ([...words.values()].some((x) => x.term === w.term && x.reading === w.reading)) throw new AppError("duplicate");
+    const word: Word = { ...w, id: crypto.randomUUID(), lang: STUDY_LANG, examplesStatus: "pending", createdAt: new Date(clock++).toISOString(), examples: [] };
+    words.set(word.id, word);
+    return word;
+  };
+  const attach = (word: Word, list: NewExample[]): Example[] => {
+    word.examples = list.map((e) => ({ ...e, id: crypto.randomUUID(), hasAudio: false }));
+    word.examplesStatus = "ready";
+    return word.examples;
+  };
+  const find = (id: string) => [...words.values()].flatMap((w) => w.examples).find((e) => e.id === id) ?? null;
+
+  for (const { candidate, example } of [...seedWords].reverse()) attach(add({ ...candidate, source: "manual" }), [example]);
+
+  return {
+    listWords: async () => [...words.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    getWord: async (id) => words.get(id) ?? null,
+    addWord: async (w) => add(w),
+    deleteWord: async (id) => void words.delete(id),
+    saveExamples: async (id, list) => attach(words.get(id)!, list),
+    setExamplesStatus: async (id, status) => {
+      const w = words.get(id);
+      if (w) w.examplesStatus = status;
+    },
+    getExample: async (id) => find(id),
+    loadAudio: async (id) => audio.get(id) ?? null,
+    saveAudio: async (id, wav) => {
+      audio.set(id, wav);
+      const e = find(id);
+      if (e) e.hasAudio = true;
+    },
+    addQuizAttempt: async () => {},
+    addReadingAttempt: async () => {},
+    getLookup: async (q) => lookups.get(q) ?? null,
+    saveLookup: async (q, l) => void lookups.set(q, l),
+  };
+}
+
+export const unlimitedUsage: UsageMeter = { consume: async () => {} };
+
+export const demoGenerator: WordGenerator = {
+  findWords: async (q) => demoDictionary.map((d) => d.candidate).filter((c) => [c.term, c.reading, c.meaningKo].includes(q)),
+  makeExamples: async ({ term }) =>
+    demoDictionary
+      .filter((d) => d.candidate.term === term)
+      .map(({ example: e }) => ({ ...e, targetText: e.text.slice(e.targetStart, e.targetEnd) })),
+};
+
+/** 말소리 대신 음절처럼 끊기는 신호음을 만든다. */
+export const demoSpeech: SpeechSynthesizer = {
+  synthesize: async (text) => {
+    const rate = 24_000;
+    const samples = new Float32Array(Math.round(rate * Math.min(6, text.length * 0.16)));
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      samples[i] = 0.25 * Math.abs(Math.sin(t * 9)) * Math.sin(2 * Math.PI * (190 + 40 * Math.sin(t * 3)) * t);
+    }
+    return encodeWav(samples, rate);
+  },
+};

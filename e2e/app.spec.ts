@@ -1,0 +1,123 @@
+import { expect, test } from "@playwright/test";
+
+const isPhone = () => test.info().project.name === "phone";
+
+test("한국어로 찾아 추가하고, 예문을 보고, 삭제한다", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+
+  await page.getByLabel("단어 추가").fill("소금");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("맞으면 추가를 누르세요.")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("추가했습니다: 塩, 소금")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "내 단어 6개" })).toBeVisible();
+
+  if (isPhone()) await page.getByRole("button", { name: "塩 しお 소금" }).click();
+  await expect(page.getByText("소금을 조금 넣어 주세요.")).toBeVisible();
+  await page.getByRole("button", { name: "단어 삭제" }).click();
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+});
+
+test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("단어 추가").fill("배");
+  await page.getByRole("button", { name: "찾기" }).click();
+  await expect(page.getByRole("list", { name: "찾은 단어" }).getByRole("listitem")).toHaveCount(3);
+  await page.getByRole("button", { name: "梨 고치기" }).click();
+  await page.getByLabel("뜻", { exact: true }).fill("배 (과일)");
+  await page.getByRole("button", { name: "추가", exact: true }).click();
+  await expect(page.getByText("추가했습니다: 梨, 배 (과일)")).toBeVisible();
+
+  if (isPhone()) await page.getByRole("button", { name: "梨 なし 배 (과일)" }).click();
+  await page.getByRole("button", { name: "단어 삭제" }).click();
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+});
+
+test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 남는다", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("단어 추가").fill("창문");
+  await page.getByRole("button", { name: "찾기" }).click();
+  await page.getByLabel("일본어", { exact: true }).fill("窓");
+  await page.getByRole("button", { name: "추가", exact: true }).click();
+  await expect(page.getByText("읽기를 히라가나로 입력해 주세요.")).toBeVisible();
+  await page.getByLabel("읽기", { exact: true }).fill("まど");
+  await page.getByRole("button", { name: "추가", exact: true }).click();
+  if (isPhone()) await page.getByRole("button", { name: "窓 まど 창문" }).click();
+  await expect(page.getByRole("button", { name: "다시 만들기" })).toBeVisible();
+  await page.getByRole("button", { name: "단어 삭제" }).click();
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+});
+
+test("폰에서는 뒤로 가기로 목록에 돌아온다", async ({ page }) => {
+  test.skip(!isPhone());
+  await page.goto("/");
+  await page.getByRole("button", { name: "約束 やくそく 약속" }).click();
+  await expect(page.getByLabel("단어 추가")).toBeHidden();
+  await page.goBack();
+  await expect(page.getByLabel("단어 추가")).toBeVisible();
+  await page.getByRole("button", { name: "約束 やくそく 약속" }).click();
+  await page.getByRole("button", { name: "단어 목록" }).click();
+  await expect(page.getByLabel("단어 추가")).toBeVisible();
+});
+
+for (const [path, unit] of [["/quiz", "문제"], ["/blank", "문장"]] as const) {
+  test(`${path} 끝까지 풀기`, async ({ page }) => {
+    await page.goto(path);
+    const options = page.locator("[data-option]");
+    await expect(options).toHaveCount(4);
+    await expect(page.getByText("1 / 5")).toBeVisible();
+    for (let i = 1; i <= 5; i++) {
+      await expect(page.getByText(`${i} / 5`)).toBeVisible();
+      if (isPhone()) await options.first().click();
+      else await page.keyboard.press("1");
+      await expect(page.getByText("정답", { exact: true })).toBeVisible();
+      if (i === 5) break;
+      if (isPhone()) await page.getByRole("button", { name: `다음 ${unit}` }).click();
+      else await page.keyboard.press("Enter");
+    }
+    await expect(page.getByText(new RegExp(`5${unit} 중 \\d${unit}을?를? ?맞혔습니다`))).toBeVisible();
+    await page.getByRole("button", { name: "다시 풀기" }).click();
+    await expect(page.getByText("1 / 5")).toBeVisible();
+  });
+}
+
+test("소리 문제는 답하기 전에 글자를 보여 주지 않는다", async ({ page }) => {
+  await page.goto("/quiz");
+  await page.getByRole("button", { name: "소리 듣고 맞히기" }).click();
+  await expect(page.locator(".card-term")).toHaveCount(0);
+  await page.locator("[data-option]").first().click();
+  await expect(page.locator(".card-term")).toBeVisible();
+});
+
+test("따라 읽기: 듣고, 녹음하고, 다시 읽을 부분을 본다", async ({ page }) => {
+  await page.goto("/speak");
+  await page.getByRole("button", { name: "듣기" }).click();
+  await expect(page.locator(".bars").first().locator("span").nth(20)).toHaveCSS("opacity", "1");
+  await page.getByRole("button", { name: "녹음 시작" }).click();
+  await expect(page.getByRole("heading", { name: "지금 소리 내어 읽으세요" })).toBeVisible();
+  await page.waitForTimeout(1200);
+  const sent = page.waitForRequest(/\/reading$/);
+  await page.getByRole("button", { name: "녹음 끝내기" }).click();
+  expect((await sent).postDataBuffer()?.toString("latin1", 0, 4)).toBe("RIFF");
+  await expect(page.locator(".segment.retry")).toHaveCount(1);
+  await expect(page.getByText("파란색 부분을 다시")).toBeVisible();
+  await page.getByRole("button", { name: "다음 문장" }).click();
+  await expect(page.getByText("2 / 5")).toBeVisible();
+  await expect(page.locator(".segment.retry")).toHaveCount(0);
+});
+
+test("가로로 넘치지 않는다", async ({ page }) => {
+  for (const width of [320, 390, 761, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/", "/quiz", "/blank", "/speak"]) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(extra, `${path} ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
+});
