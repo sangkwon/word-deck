@@ -58,3 +58,7 @@ export type QuizAttempt = {
   chosenWordId: string;
   correct: boolean;
 };
+
+export type Account = { id: string; email: string };
+/** enabled가 false면 로그인을 설정하지 않은 배포다. */
+export type AccountStatus = { enabled: boolean; email: string | null };

@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountSection } from "@/client/account";
 import { saveSettings, useSettings } from "@/client/settings";
 import { SettingsBack } from "@/client/ui";
 
@@ -23,7 +24,8 @@ export default function Page() {
           <input type="checkbox" role="switch" checked={settings.showHangul} onChange={(e) => saveSettings({ showHangul: e.target.checked })} />
         </label>
       </section>
-      <p className="settings-foot">설정은 이 기기에만 저장됩니다.</p>
+      <AccountSection />
+      <p className="settings-foot">단어 표시 설정은 이 기기에만 저장됩니다.</p>
     </main>
   );
 }

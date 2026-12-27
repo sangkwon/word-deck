@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { rubyParts, type RubyPart } from "@/core/text";
+import { LoginLink } from "./account";
 
 const PAGES = [
   ["/", "단어장"],
@@ -65,6 +66,7 @@ export function Header({ version }: { version: string | null }) {
         <SettingsIcon />
         설정
       </Link>
+      <LoginLink />
     </header>
   );
 }
