@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Word } from "@/core/types";
-import { AddWord } from "./add-word";
+import { searchWords } from "@/core/words/search";
 import { messageOf } from "./api";
 import { playExample, speak } from "./sound";
 import { SpeakerIcon } from "./ui";
+import { WordSearch } from "./word-search";
 import { useWords } from "./words-context";
 
 const NARROW = "(max-width: 760px)";
@@ -17,9 +18,15 @@ export function Wordbook({ words }: { words: Word[] }) {
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
   const { setHidden } = useWords();
-  const hiddenCount = words.filter((w) => w.hidden).length;
-  const shown = words.filter((w) => w.hidden === showHidden);
-  const current = shown.find((w) => w.id === selected) ?? shown[0];
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const matched = searchWords(words, query);
+  const hiddenCount = matched.filter((w) => w.hidden).length;
+  const list = words.filter((w) => w.hidden === showHidden);
+  const shown = matched.filter((w) => w.hidden === showHidden);
+  // 찾는 단어가 목록에 없으면 보던 단어를 그대로 둔다.
+  const pick = (from: Word[]) => from.find((w) => w.id === selected) ?? from[0];
+  const current = pick(shown) ?? pick(list);
 
   useEffect(() => {
     const close = () => setOpen(false);
@@ -50,14 +57,19 @@ export function Wordbook({ words }: { words: Word[] }) {
   return (
     <main className={open && current ? "split show-detail" : "split"}>
       <section className="pane list-pane">
-        <AddWord words={words} onAdded={(w) => {
+        <WordSearch
+          words={words}
+          query={query}
+          onQuery={setQuery}
+          onAdded={(w) => {
             switchList(false);
             setSelected(w.id);
-          }} />
+          }}
+        />
         <div>
           <div className="list-head">
-            <h1 className="list-title">
-              {showHidden ? "감춘 단어" : "내 단어"} {shown.length}개
+            <h1 className="list-title" aria-live="polite">
+              {showHidden ? "감춘 단어" : "내 단어"} {searching ? `${list.length}개 중 ${shown.length}개` : `${list.length}개`}
             </h1>
             {showHidden ? (
               <button type="button" className="link" onClick={() => switchList(false)}>
@@ -98,11 +110,13 @@ export function Wordbook({ words }: { words: Word[] }) {
           </div>
           {shown.length === 0 ? (
             <p>
-              {showHidden
-                ? "감춘 단어가 없습니다."
-                : hiddenCount
-                  ? "모두 감춘 단어입니다. 새 단어를 추가해 보세요."
-                  : "아직 단어가 없습니다. 위에서 첫 단어를 추가해 보세요."}
+              {searching
+                ? `${showHidden ? "감춘 단어" : "내 단어"}에는 없습니다.`
+                : showHidden
+                  ? "감춘 단어가 없습니다."
+                  : hiddenCount
+                    ? "모두 감춘 단어입니다. 새 단어를 찾아 추가해 보세요."
+                    : "아직 단어가 없습니다. 위에서 첫 단어를 찾아 추가해 보세요."}
             </p>
           ) : (
             <ul className="words">
