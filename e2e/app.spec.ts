@@ -127,6 +127,59 @@ test("단어장에 없는 말은 같은 칸에서 사전을 찾아 바로 추가
   await expect(page.getByRole("heading", { name: "내 단어 5개", exact: true })).toBeVisible();
 });
 
+test("일본어 입력: 로마자를 가나로 바꾸고, 글자판으로도 친다", async ({ page }) => {
+  await page.goto("/");
+  const input = page.getByLabel("단어 찾기");
+  const only = page.getByRole("heading", { name: "내 단어 5개 중 1개" });
+  await input.pressSequentially("sanpo");
+  await expect(input).toHaveValue("sanpo");
+  await page.getByRole("button", { name: "일본어 입력" }).click();
+  await expect(input).toHaveValue("さんぽ");
+  await expect(only).toBeVisible();
+
+  await input.fill("");
+  await input.pressSequentially("kipp");
+  await expect(input).toHaveValue("きっp");
+  await expect(only).toBeVisible();
+  await input.pressSequentially("u");
+  await expect(input).toHaveValue("きっぷ");
+  // 가운데를 고쳐도 커서가 끝으로 튀지 않는다.
+  await input.press("ArrowLeft");
+  await input.pressSequentially("shika");
+  await expect(input).toHaveValue("きっしかぷ");
+
+  // 한국어는 그대로 친다.
+  await input.fill("산책");
+  await expect(input).toHaveValue("산책");
+  await expect(only).toBeVisible();
+
+  await input.fill("");
+  await input.blur();
+  const pad = page.getByRole("group", { name: "가나 글자판" });
+  for (const key of ["さ", "ん", "ほ", "반탁점", "긴소리", "지우기"]) await pad.getByRole("button", { name: key, exact: true }).click();
+  await expect(input).toHaveValue("さんぽ");
+  await expect(only).toBeVisible();
+
+  // 끝의 n은 사전에서 찾을 때 ん이 되고, 결과가 나오면 글자판은 비켜난다.
+  await input.fill("");
+  await input.pressSequentially("keiken");
+  await expect(input).toHaveValue("けいけn");
+  await input.press("Enter");
+  await expect(input).toHaveValue("けいけん");
+  await expect(page.getByText("이미 단어장에 있는 단어입니다.")).toBeVisible();
+  await expect(pad).toBeHidden();
+
+  // 켜 둔 것을 기억하고, 끄면 로마자를 바꾸지 않는다.
+  await page.reload();
+  await expect(pad).toBeVisible();
+  const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(extra).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "일본어 입력" }).click();
+  await expect(pad).toBeHidden();
+  await input.pressSequentially("shio");
+  await expect(input).toHaveValue("shio");
+});
+
 test("폰에서는 뒤로 가기로 목록에 돌아온다", async ({ page }) => {
   test.skip(!isPhone());
   await page.goto("/");

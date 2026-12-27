@@ -59,7 +59,6 @@ export function Wordbook({ words }: { words: Word[] }) {
       <section className="pane list-pane">
         <WordSearch
           words={words}
-          query={query}
           onQuery={setQuery}
           onAdded={(w) => {
             switchList(false);
