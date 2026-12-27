@@ -128,6 +128,37 @@ test("단어장에 없는 말은 같은 칸에서 사전을 찾아 바로 추가
   await expect(page.getByRole("heading", { name: "내 단어 5개", exact: true })).toBeVisible();
 });
 
+test("검색 결과에서 단어장 첫 화면으로 돌아간다", async ({ page }) => {
+  await page.goto("/");
+  const input = page.getByLabel("단어 찾기");
+  const title = page.getByRole("heading", { level: 1 });
+  const all = await title.innerText();
+  const hits = page.getByRole("list", { name: "사전에서 찾은 단어" });
+  const search = async () => {
+    await input.fill("고양이");
+    await page.getByRole("button", { name: "사전 검색" }).click();
+    await expect(hits).toBeVisible();
+  };
+  const atHome = async () => {
+    await expect(hits).toBeHidden();
+    await expect(input).toHaveValue("");
+    await expect(title).toHaveText(all);
+  };
+
+  await search();
+  await page.getByRole("button", { name: "단어장으로 돌아가기" }).click();
+  await atHome();
+
+  await search();
+  await page.getByRole("button", { name: "검색 지우기" }).click();
+  await atHome();
+  await expect(page.getByRole("button", { name: "검색 지우기" })).toBeHidden();
+
+  await search();
+  await page.getByRole("link", { name: "단어장", exact: true }).click();
+  await atHome();
+});
+
 test("사전 검색을 못 하면 까닭을 알려 준다", async ({ page }) => {
   await page.goto("/");
   const input = page.getByLabel("단어 찾기");

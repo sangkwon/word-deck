@@ -5,7 +5,7 @@ import type { Word } from "@/core/types";
 import { searchWords } from "@/core/words/search";
 import { messageOf } from "./api";
 import { playExample, speak } from "./sound";
-import { SpeakerIcon } from "./ui";
+import { BackIcon, HOME_EVENT, SpeakerIcon } from "./ui";
 import { WordSearch } from "./word-search";
 import { useWords } from "./words-context";
 
@@ -19,6 +19,8 @@ export function Wordbook({ words }: { words: Word[] }) {
   const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
   const { setHidden } = useWords();
   const [query, setQuery] = useState("");
+  // 바꾸면 찾는 칸이 처음 상태로 돌아간다.
+  const [visit, setVisit] = useState(0);
   const searching = query.trim() !== "";
   const matched = searchWords(words, query);
   const hiddenCount = matched.filter((w) => w.hidden).length;
@@ -33,6 +35,21 @@ export function Wordbook({ words }: { words: Word[] }) {
     window.addEventListener("popstate", close);
     return () => window.removeEventListener("popstate", close);
   }, []);
+
+  // 단어장에서 '단어장' 메뉴를 다시 누르면 첫 화면으로 돌아간다.
+  useEffect(() => {
+    const home = () => {
+      if (open) window.history.back();
+      setQuery("");
+      setVisit((n) => n + 1);
+      setShowHidden(false);
+      setSelected(null);
+      setNotice(null);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener(HOME_EVENT, home);
+    return () => window.removeEventListener(HOME_EVENT, home);
+  }, [open]);
 
   const show = (id: string) => {
     setSelected(id);
@@ -58,6 +75,7 @@ export function Wordbook({ words }: { words: Word[] }) {
     <main className={open && current ? "split show-detail" : "split"}>
       <section className="pane list-pane">
         <WordSearch
+          key={visit}
           words={words}
           onQuery={setQuery}
           onAdded={(w) => {
@@ -161,9 +179,7 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
     <>
       <div>
         <button type="button" className="back" onClick={onBack}>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
+          <BackIcon />
           단어 목록
         </button>
         <div lang="ja" className="detail-reading">

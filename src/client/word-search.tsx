@@ -9,7 +9,7 @@ import { MAX_QUERY } from "@/core/words/validate";
 import { api, messageOf } from "./api";
 import { KanaPad } from "./kana-pad";
 import { speak } from "./sound";
-import { SpeakerIcon } from "./ui";
+import { BackIcon, SpeakerIcon } from "./ui";
 import { useWords } from "./words-context";
 
 type Draft = Candidate & { source: WordSource };
@@ -76,6 +76,12 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     setQuery(text);
     onQuery(settledKana(text));
     reset("");
+  };
+  /** 검색을 지우고 단어장 목록으로 돌아간다. */
+  const clear = () => {
+    change("");
+    // 손으로 누르는 기기에서는 목록을 가리지 않게 기기 자판을 띄우지 않는다.
+    if (!matchMedia("(pointer: coarse)").matches) input.current?.focus();
   };
   /** 커서 앞의 글만 고친다. 커서가 없으면 글 끝에서 고친다. */
   const edit = (fix: (before: string) => string) => {
@@ -162,27 +168,36 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           </button>
         </div>
         <div className="add-line">
-          <input
-            ref={input}
-            id="f-word"
-            type="search"
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            maxLength={MAX_QUERY}
-            placeholder="소금, 塩, shio"
-            aria-describedby="f-hint"
-            value={query}
-            onChange={(e) => {
-              const text = e.target.value;
-              const at = e.target.selectionStart ?? text.length;
-              const before = romajiToKana(text.slice(0, at));
-              caret.current = before.length;
-              change(before + text.slice(at));
-            }}
-          />
+          <div className="add-field">
+            <input
+              ref={input}
+              id="f-word"
+              type="search"
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              maxLength={MAX_QUERY}
+              placeholder="소금, 塩, shio"
+              aria-describedby="f-hint"
+              value={query}
+              onChange={(e) => {
+                const text = e.target.value;
+                const at = e.target.selectionStart ?? text.length;
+                const before = romajiToKana(text.slice(0, at));
+                caret.current = before.length;
+                change(before + text.slice(at));
+              }}
+            />
+            {query && (
+              <button type="button" className="icon" aria-label="검색 지우기" onClick={clear}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
+          </div>
           <button type="submit" className={looking ? "btn dark looking" : "btn dark"} disabled={busy}>
             {looking && <span className="spinner" aria-hidden="true" />}
             {looking ? "찾는 중" : "사전 검색"}
@@ -199,6 +214,13 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           onMark={(mark) => edit((s) => markLastKana(s, mark))}
           onDelete={() => edit((s) => [...s].slice(0, -1).join(""))}
         />
+      )}
+
+      {(found || draft) && (
+        <button type="button" className="home" onClick={clear}>
+          <BackIcon />
+          단어장으로 돌아가기
+        </button>
       )}
 
       {found && found.candidates.length > 0 && !draft && (
