@@ -1,5 +1,6 @@
 export type AppErrorCode =
   | "invalid_input"
+  | "login_required"
   | "not_found"
   | "duplicate"
   | "not_configured"

@@ -11,6 +11,12 @@ const codes = new Map();
 const refreshTokens = new Set();
 
 const encode = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+const word = (id, term, reading, meaning_ko) => ({
+  id, lang: "ja", term, reading, meaning_ko, pos: "noun", source: "manual", examples_status: "ready", hidden_at: null, pronunciation_ko: "", memo: "", created_at: "2026-12-27T00:00:00Z", examples: [],
+});
+const mine = word("22222222-2222-4222-8222-222222222222", "鍵", "かぎ", "열쇠");
+const others = word("33333333-3333-4333-8333-333333333333", "傘", "かさ", "우산");
+
 /** ttl은 초 */
 function session(ttl) {
   const exp = Math.floor(Date.now() / 1000) + ttl;
@@ -51,7 +57,8 @@ createServer(async (req, res) => {
     case "/auth/v1/logout":
       return res.writeHead(204).end();
     case "/rest/v1/words":
-      return json(200, []);
+      // 진짜처럼, 사용자를 거르지 않으면 남의 단어까지 준다.
+      return json(200, url.searchParams.get("user_id") === `eq.${user.id}` ? [mine] : [mine, others]);
     default:
       return json(404, { msg: `가짜 Supabase에 없는 주소: ${url.pathname}` });
   }

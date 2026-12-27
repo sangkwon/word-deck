@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 import { OPTIONS, type WordQuestion } from "@/core/quiz/quiz";
+import { isSample } from "@/core/samples";
 import type { QuizKind, Word } from "@/core/types";
 import { api } from "./api";
 
@@ -18,7 +19,7 @@ export function useQuiz<Q extends WordQuestion & { example?: { id: string } }>(k
     if (picked || !question) return;
     setPicked(w);
     if (w.id === question.word.id) setRight((n) => n + 1);
-    api.recordQuiz({ kind, wordId: question.word.id, exampleId: question.example?.id ?? null, chosenWordId: w.id });
+    if (!isSample(w.id)) api.recordQuiz({ kind, wordId: question.word.id, exampleId: question.example?.id ?? null, chosenWordId: w.id });
   };
   const next = () => {
     setPicked(null);

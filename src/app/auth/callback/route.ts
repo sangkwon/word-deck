@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     const { error } = await auth.auth.exchangeCodeForSession(code);
     if (!error) return goHome(req);
     // 설치한 iPhone 앱은 이 주소를 두 번 부를 수 있다. 앞에서 로그인됐으면 그대로 둔다.
-    if (await signedInAccount(auth)) return goHome(req);
+    if (await signedInAccount(auth).catch(() => null)) return goHome(req);
     console.error("로그인 실패", error);
   } else {
     console.error("로그인 실패", params.get("error_code") ?? params.get("error"));

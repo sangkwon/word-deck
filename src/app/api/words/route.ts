@@ -1,10 +1,10 @@
 import { parseNewWord } from "@/core/words/validate";
-import { handle, readJson } from "@/server/http";
-import { services } from "@/server/services";
+import { readJson } from "@/server/http";
+import { signedIn } from "@/server/services";
 
 export const dynamic = "force-dynamic";
 
-export const GET = () => handle(async () => Response.json(await services().repo.listWords()));
+export const GET = () => signedIn(async ({ repo }) => Response.json(await repo.listWords()));
 
 export const POST = (req: Request) =>
-  handle(async () => Response.json(await services().repo.addWord(parseNewWord(await readJson(req))), { status: 201 }));
+  signedIn(async ({ repo }) => Response.json(await repo.addWord(parseNewWord(await readJson(req))), { status: 201 }));

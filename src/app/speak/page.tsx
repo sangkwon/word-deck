@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { GoogleButton, useGuest } from "@/client/account";
 import { api, messageOf } from "@/client/api";
 import { micMessage, startRecording, type Recorder } from "@/client/recorder";
 import { BARS, loadClip, playExample, SLOW } from "@/client/sound";
@@ -32,6 +33,7 @@ function Sentence({ example, no, total, onNext }: { example: Example; no: number
   const [mine, setMine] = useState<number[] | null>(null);
   const [result, setResult] = useState<AssessResult | null>(null);
   const [error, setError] = useState("");
+  const guest = useGuest();
   const recorder = useRef<Recorder | null>(null);
   const alive = useRef(true);
 
@@ -100,6 +102,7 @@ function Sentence({ example, no, total, onNext }: { example: Example; no: number
     <main className="stack">
       <section className="pane sentence-pane">
         <div className="count">
+          {guest && "예시 문장 "}
           {no} / {total}
         </div>
         <h1>{step === "recording" ? "지금 소리 내어 읽으세요" : "듣고 따라 읽으세요"}</h1>
@@ -138,11 +141,15 @@ function Sentence({ example, no, total, onNext }: { example: Example; no: number
           </div>
           <div className="wave-row">
             <div className="wave-label">내 발음</div>
-            <Bars peaks={mine} accent />
+            {guest ? <div>로그인하면 내 발음을 녹음하고, 다시 읽을 부분을 확인할 수 있습니다.</div> : <Bars peaks={mine} accent />}
             <div className="buttons">
-              <button type="button" className="btn pill accent" disabled={step === "starting" || step === "checking"} onClick={() => void record()}>
-                {step === "recording" ? "녹음 끝내기" : mine ? "다시 녹음" : "녹음 시작"}
-              </button>
+              {guest ? (
+                <GoogleButton />
+              ) : (
+                <button type="button" className="btn pill accent" disabled={step === "starting" || step === "checking"} onClick={() => void record()}>
+                  {step === "recording" ? "녹음 끝내기" : mine ? "다시 녹음" : "녹음 시작"}
+                </button>
+              )}
               <button type="button" className="btn pill outline" disabled={total < 2} onClick={onNext}>
                 다음 문장
               </button>

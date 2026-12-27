@@ -5,11 +5,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 export const projectOrigin = (url: string): string => new URL(url.trim()).origin;
 
 /**
- * DB 연결을 만드는 유일한 곳.
- * 로그인을 붙이면 여기서 로그인한 사용자 권한의 연결로 바꾼다.
+ * DB 연결을 만드는 유일한 곳. 비밀 키라서 모든 행에 닿는다.
+ * 누구의 행인지는 repository가 사용자 id로 거른다.
  */
 export const connect = (url: string, secretKey: string): SupabaseClient =>
   createClient(projectOrigin(url), secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-
-/** 지금 사용자. 로그인 전에는 항상 null */
-export const currentUserId = (): string | null => null;
