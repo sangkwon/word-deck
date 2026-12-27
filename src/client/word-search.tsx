@@ -9,6 +9,7 @@ import type { Candidate, Word, WordSource } from "@/core/types";
 import { MAX_QUERY } from "@/core/words/validate";
 import { api, messageOf } from "./api";
 import { KanaPad } from "./kana-pad";
+import { useSettings } from "./settings";
 import { speak } from "./sound";
 import { BackIcon, SpeakerIcon } from "./ui";
 import { useWords } from "./words-context";
@@ -46,6 +47,7 @@ type Props = { words: Word[]; onQuery: (q: string) => void; onAdded: (w: Word) =
 /** 찾는 칸 하나. 치는 동안에는 단어장 목록이 걸러지고, 제출하면 사전에서 찾아 바로 추가할 수 있다. */
 export function WordSearch({ words, onQuery, onAdded }: Props) {
   const { add } = useWords();
+  const { showHangul } = useSettings();
   const [query, setQuery] = useState("");
   const [pad, setPad] = useState(padSetting.load);
   const [busy, setBusy] = useState(false);
@@ -233,7 +235,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
                   {c.term}
                 </span>
                 <span lang="ja">{c.reading}</span>
-                <span>{pronunciationOf(c)}</span>
+                {showHangul && <span>{pronunciationOf(c)}</span>}
                 <span className="hit-meaning">{c.meaningKo}</span>
                 {c.note && <span className="hit-note">{c.note}</span>}
               </div>
