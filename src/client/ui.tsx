@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { rubyParts, type RubyPart } from "@/core/text";
 
@@ -14,6 +14,20 @@ const PAGES = [
 
 /** 단어장을 보는 중에 단어장 메뉴를 눌렀다는 신호 */
 export const HOME_EVENT = "word-deck:home";
+
+/** 앱 안의 다른 화면에서 설정을 열었는지. 주소로 바로 열었거나 새로 고쳤으면 false */
+let openedInApp = false;
+
+/** 설정을 열기 전에 보던 화면으로 돌아간다. 돌아갈 화면이 없으면 단어장으로 간다. */
+export function SettingsBack() {
+  const router = useRouter();
+  return (
+    <button type="button" className="back" onClick={() => (openedInApp ? router.back() : router.replace("/"))}>
+      <BackIcon />
+      이전
+    </button>
+  );
+}
 
 export function Header({ version }: { version: string | null }) {
   const path = usePathname();
@@ -39,7 +53,15 @@ export function Header({ version }: { version: string | null }) {
           </Link>
         ))}
       </nav>
-      <Link href="/settings" className="settings-link" aria-current={path === "/settings" ? "page" : undefined}>
+      <Link
+        href="/settings"
+        className="settings-link"
+        aria-current={path === "/settings" ? "page" : undefined}
+        onNavigate={(e) => {
+          if (path === "/settings") e.preventDefault();
+          else openedInApp = true;
+        }}
+      >
         <SettingsIcon />
         설정
       </Link>

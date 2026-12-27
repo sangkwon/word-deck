@@ -1,12 +1,16 @@
 "use client";
 
 import { saveSettings, useSettings } from "@/client/settings";
+import { SettingsBack } from "@/client/ui";
 
 export default function Page() {
   const settings = useSettings();
   return (
     <main className="pane settings">
-      <h1>설정</h1>
+      <div>
+        <SettingsBack />
+        <h1>설정</h1>
+      </div>
       <section aria-labelledby="s-words">
         <h2 id="s-words">단어 표시</h2>
         <label className="setting">

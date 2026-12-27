@@ -74,6 +74,24 @@ test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고,
   await expect(page.getByRole("button", { name: "散歩 さんぽ 산포 산책" })).toBeVisible();
 });
 
+test("설정의 이전 단추는 보던 화면으로 돌아간다", async ({ page }) => {
+  const back = page.getByRole("button", { name: "이전", exact: true });
+  const settings = page.getByRole("link", { name: "설정" });
+  for (const path of ["/", "/speak"]) {
+    await page.goto(path);
+    await settings.click();
+    // 설정에서 설정을 다시 눌러도 한 번에 돌아간다.
+    await expect(back).toBeVisible();
+    await settings.click();
+    await back.click();
+    await expect(page).toHaveURL(path);
+  }
+  // 주소로 바로 열면 단어장으로 간다.
+  await page.goto("/settings");
+  await back.click();
+  await expect(page).toHaveURL("/");
+});
+
 test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("단어 찾기").fill("배");
