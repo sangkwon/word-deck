@@ -147,8 +147,10 @@ test("사전 검색을 못 하면 까닭을 알려 준다", async ({ page }) => 
   await input.fill("ねこ");
   await input.press("Enter");
   await expect(page.getByRole("button", { name: "찾는 중" })).toBeDisabled();
+  await expect(page.locator(".spinner")).toBeVisible();
   answer();
   await expect(page.getByText("사전 검색을 하지 못했습니다.")).toBeVisible();
+  await expect(page.locator(".spinner")).toHaveCount(0);
   await expect(page.getByLabel("읽기", { exact: true })).toHaveValue("ねこ");
 });
 

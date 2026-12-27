@@ -61,6 +61,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     caret.current = null;
   });
 
+  const looking = busy && !found && !draft;
   const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading);
   const has = (c: Candidate) => saved(c) !== undefined;
   const reset = (message: string) => {
@@ -183,8 +184,9 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
               change(before + text.slice(at));
             }}
           />
-          <button type="submit" className="btn dark" disabled={busy}>
-            {busy && !found && !draft ? "찾는 중" : "사전 검색"}
+          <button type="submit" className={looking ? "btn dark looking" : "btn dark"} disabled={busy}>
+            {looking && <span className="spinner" aria-hidden="true" />}
+            {looking ? "찾는 중" : "사전 검색"}
           </button>
         </div>
         <div id="f-hint" className="hint" aria-live="polite">

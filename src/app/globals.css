@@ -97,7 +97,13 @@ a { color: var(--ink); }
 .add-line { display: flex; gap: 8px; }
 .add-line input { flex: 1 1 auto; min-width: 0; height: 56px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; font-size: 20px; appearance: none; }
 .add-line input::placeholder { color: #857270; }
-.add-line .btn { min-width: 112px; height: 56px; }
+.add-line .btn { width: 116px; height: 56px; padding: 0; }
+.add-line .looking { opacity: 1; }
+.spinner { flex: none; width: 20px; height: 20px; border: 3px solid rgb(255 255 255 / 0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+/* 움직임을 줄인 기기에서는 도는 대신 천천히 깜박인다. */
+@media (prefers-reduced-motion: reduce) { .spinner { animation: blink 1.6s ease-in-out infinite; } }
+@keyframes blink { 50% { opacity: 0.3; } }
 .hint { min-height: 23px; margin-top: 8px; font-size: 15px; color: var(--muted); }
 .hits { list-style: none; margin: 0; padding: 4px 16px; border-radius: 10px; background: var(--blush); }
 .hits li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 8px; padding: 12px 0; }
