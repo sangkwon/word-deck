@@ -134,6 +134,46 @@ test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고,
   await expect(page.getByRole("button", { name: "散歩 さんぽ 산포 산책" })).toBeVisible();
 });
 
+test("테마는 기기 설정을 따르고, 설정에서 바꾸면 바로 바뀌고 기억된다", async ({ page }) => {
+  const LIGHT = "rgb(255, 255, 255)";
+  const DARK = "rgb(28, 22, 21)";
+  const body = page.locator("body");
+  const themeColor = () =>
+    page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find((m) => !m.media || matchMedia(m.media).matches)?.content);
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "기기 설정" })).toHaveAttribute("aria-pressed", "true");
+  await expect(body).toHaveCSS("background-color", DARK);
+  expect(await themeColor()).toBe("#1c1615");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(body).toHaveCSS("background-color", LIGHT);
+
+  await page.getByRole("button", { name: "다크" }).click();
+  await expect(body).toHaveCSS("background-color", DARK);
+  expect(await themeColor()).toBe("#1c1615");
+  for (const path of ["/", "/quiz", "/blank", "/speak", "/settings"]) {
+    await page.goto(path);
+    await expect(body).toHaveCSS("background-color", DARK);
+  }
+  await expect(page.getByRole("button", { name: "다크" })).toHaveAttribute("aria-pressed", "true");
+
+  // 기기가 다크여도 라이트를 고르면 라이트. Safari 자동 변환도 막는다.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.getByRole("button", { name: "라이트" }).click();
+  await page.reload();
+  await expect(body).toHaveCSS("background-color", LIGHT);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toContain("only");
+  expect(await themeColor()).toBe("#ffffff");
+
+  await page.getByRole("button", { name: "기기 설정" }).click();
+  await expect(body).toHaveCSS("background-color", DARK);
+  expect(problems).toEqual([]);
+});
+
 test("설정의 이전 단추는 보던 화면으로 돌아간다", async ({ page }) => {
   const back = page.getByRole("button", { name: "이전", exact: true });
   const settings = page.getByRole("link", { name: "설정" });
