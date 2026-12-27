@@ -3,6 +3,7 @@
 import { AccountSection } from "@/client/account";
 import { saveSettings, useSettings } from "@/client/settings";
 import { SettingsBack } from "@/client/ui";
+import { WordbookFile } from "@/client/wordbook-file";
 
 export default function Page() {
   const settings = useSettings();
@@ -24,6 +25,7 @@ export default function Page() {
           <input type="checkbox" role="switch" checked={settings.showHangul} onChange={(e) => saveSettings({ showHangul: e.target.checked })} />
         </label>
       </section>
+      <WordbookFile />
       <AccountSection />
       <p className="settings-foot">단어 표시 설정은 이 기기에만 저장됩니다.</p>
     </main>
