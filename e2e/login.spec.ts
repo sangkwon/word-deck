@@ -100,7 +100,7 @@ test("로그인하지 않으면 서버를 부르지 않고 예시 단어로 둘�
   const detail = page.getByLabel("선택한 단어");
   await expect(detail.getByText("산책하다 = 散歩する (さんぽする, 산포스루)")).toBeVisible();
   await detail.getByRole("button", { name: "예문 듣기" }).click();
-  for (const name of ["발음·메모 고치기", "다 외웠어요, 감추기", "삭제"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  for (const name of ["단어 고치기", "다 외웠어요, 감추기", "삭제"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
 
   for (const path of ["/quiz", "/blank"]) {
     await page.goto(path);

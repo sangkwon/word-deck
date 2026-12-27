@@ -30,7 +30,7 @@ test("한글 발음을 보여 주고, 메모를 자동으로 채우고, 둘 다 
   await detail.getByRole("button", { name: "메모 자동으로 채우기" }).click();
   await expect(detail.getByText("비슷한 말: チケット (치켓토), 공연 표에도 씀")).toBeVisible();
 
-  await detail.getByRole("button", { name: "발음·메모 고치기" }).click();
+  await detail.getByRole("button", { name: "단어 고치기" }).click();
   await detail.getByLabel("한글 발음").fill("킷푸");
   await detail.getByLabel("메모").fill("역에서 사는 표\n직접 적음");
   await detail.getByRole("button", { name: "저장" }).click();
@@ -40,12 +40,72 @@ test("한글 발음을 보여 주고, 메모를 자동으로 채우고, 둘 다 
   await expect(detail.getByText("직접 적음")).toBeVisible();
 
   // 발음을 비우면 자동 발음으로 돌아간다.
-  await detail.getByRole("button", { name: "발음·메모 고치기" }).click();
+  await detail.getByRole("button", { name: "단어 고치기" }).click();
   await detail.getByLabel("한글 발음").fill("");
   await detail.getByLabel("메모").fill("");
   await detail.getByRole("button", { name: "저장" }).click();
   await expect(detail.getByText("킵푸", { exact: true })).toBeVisible();
   await expect(detail.getByText("아직 메모가 없습니다.")).toBeVisible();
+});
+
+test("저장한 단어의 일본어, 읽기, 뜻을 고칠 수 있다", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "切符 きっぷ 킵푸 표" }).click();
+  const detail = page.getByLabel("선택한 단어");
+  const open = () => detail.getByRole("button", { name: "단어 고치기" }).click();
+  await open();
+  // 이미 있는 단어로는 바꿀 수 없다.
+  await detail.getByLabel("일본어").fill("散歩");
+  await detail.getByLabel("읽기", { exact: true }).fill("さんぽ");
+  await expect(detail.getByLabel("한글 발음")).toHaveValue("산포");
+  await expect(detail.getByText("예문을 새로 만듭니다.")).toBeVisible();
+  await detail.getByRole("button", { name: "저장" }).click();
+  await expect(detail.getByText("이미 단어장에 있는 단어입니다.")).toBeVisible();
+
+  await detail.getByLabel("일본어").fill("塩");
+  await detail.getByLabel("읽기", { exact: true }).fill("しお");
+  await detail.getByLabel("뜻").fill("소금");
+  await detail.getByRole("button", { name: "저장" }).click();
+  await expect(detail.getByText("소금을 조금 넣어 주세요.")).toBeVisible();
+  await expect(detail.getByText("시오", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "塩 しお 시오 소금" }).click();
+
+  await open();
+  await detail.getByLabel("일본어").fill("切符");
+  await detail.getByLabel("읽기", { exact: true }).fill("きっぷ");
+  await detail.getByLabel("뜻").fill("표");
+  await detail.getByRole("button", { name: "저장" }).click();
+  await expect(detail.getByText("역에서 표를 두 장 샀습니다.")).toBeVisible();
+});
+
+test("단어장을 파일로 내보내고, 지운 단어를 다시 가져온다", async ({ page }) => {
+  await page.goto("/settings");
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "내보내기" }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/^word-deck-\d{4}-\d\d-\d\d\.json$/);
+  await expect(page.getByText("단어 5개를 파일로 내보냈습니다.")).toBeVisible();
+  const path = await file.path();
+
+  const words = await (await page.request.get("/api/words")).json();
+  const id = words.find((w: { term: string }) => w.term === "散歩").id;
+  await page.request.delete(`/api/words/${id}`);
+
+  const input = page.getByLabel("단어장 파일", { exact: true }).and(page.locator("input"));
+  await input.setInputFiles(path);
+  await expect(page.getByText("새 단어 1개를 추가합니다. 이미 있는 단어 4개는 그대로 둡니다.")).toBeVisible();
+  await page.getByRole("button", { name: "가져오기", exact: true }).click();
+  await expect(page.getByText("단어 1개를 가져왔습니다.")).toBeVisible();
+  await input.setInputFiles(path);
+  await expect(page.getByText("새로 가져올 단어가 없습니다.")).toBeVisible();
+  await input.setInputFiles({ name: "a.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(page.getByText("이 앱에서 내보낸 단어장 파일이 아닙니다.")).toBeVisible();
+
+  await page.getByRole("link", { name: "단어장", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+  await page.getByRole("button", { name: "散歩 さんぽ 산포 산책" }).click();
+  await expect(page.getByText("매일 아침 공원을 산책합니다.")).toBeVisible();
 });
 
 test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고, 기억된다", async ({ page }) => {

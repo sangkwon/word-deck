@@ -1,4 +1,4 @@
-import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, WordNotes, WordSource } from "../types";
+import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, PortableWord, WordEdit, WordSource } from "../types";
 
 /** 한국어로 찾는 사전 */
 export interface Dictionary {
@@ -67,7 +67,10 @@ export interface Repository {
   addWord(word: NewWord): Promise<Word>;
   deleteWord(id: string): Promise<void>;
   setHidden(id: string, hidden: boolean): Promise<void>;
-  setNotes(id: string, notes: WordNotes): Promise<void>;
+  /** dropExamples면 예문과 음성을 지우고 예문이 없는 상태로 돌린다. 같은 단어가 있으면 AppError("duplicate") */
+  editWord(id: string, edit: WordEdit, dropExamples: boolean): Promise<void>;
+  /** 단어장에 없는 단어만 예문과 함께 넣고, 넣은 개수를 돌려준다. 실패하면 하나도 넣지 않는다. */
+  importWords(words: PortableWord[]): Promise<number>;
   /** 메모가 비어 있을 때만 채우고, 저장된 메모를 돌려준다. */
   fillMemo(id: string, memo: string): Promise<string>;
   saveExamples(wordId: string, examples: NewExample[]): Promise<Example[]>;

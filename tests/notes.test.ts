@@ -64,7 +64,7 @@ describe("메모", () => {
   const setup = async (memo = "") => {
     const repo = memoryRepository();
     const word = await repo.addWord({ term: "病院", reading: "びょういん", meaningKo: "병원", pos: "noun", source: "manual" });
-    if (memo) await repo.setNotes(word.id, { pronunciationKo: "", memo });
+    if (memo) await repo.editWord(word.id, { ...word, memo }, false);
     return { repo, word: (await repo.getWord(word.id))! };
   };
   const usage = { consume: async () => {} };
@@ -80,7 +80,7 @@ describe("메모", () => {
     const { repo, word } = await setup();
     const before = { ...word };
     const makeMemo = async () => {
-      await repo.setNotes(word.id, { pronunciationKo: "", memo: "직접 적음" });
+      await repo.editWord(word.id, { ...word, memo: "직접 적음" }, false);
       return "자동";
     };
     expect(await createMemo(before, { repo, usage, generator: generator(makeMemo) })).toBe("직접 적음");

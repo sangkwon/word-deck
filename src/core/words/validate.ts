@@ -1,9 +1,9 @@
 import { AppError } from "../errors";
 import { hasHangul, isKana, normalizeInput, toHiragana } from "../text";
-import { POS, type Candidate, type NewWord, type Pos, type WordNotes, type WordSource } from "../types";
+import { POS, type Candidate, type NewWord, type Pos, type WordEdit, type WordNotes, type WordSource } from "../types";
 
 export const MAX_QUERY = 40;
-const MAX_MEANING = 100;
+export const MAX_MEANING = 100;
 export const MAX_MEMO = 500;
 const SOURCES: readonly WordSource[] = ["krdict", "gemini", "manual"];
 
@@ -37,6 +37,11 @@ export function parseNotes(input: { [K in keyof WordNotes]?: unknown }): WordNot
   if (pronunciationKo.length > MAX_QUERY) throw new AppError("invalid_input", `발음은 ${MAX_QUERY}자 이내로 입력해 주세요.`);
   if (memo.length > MAX_MEMO) throw new AppError("invalid_input", `메모는 ${MAX_MEMO}자 이내로 입력해 주세요.`);
   return { pronunciationKo, memo };
+}
+
+export function parseWordEdit(input: { [K in keyof WordEdit]?: unknown }): WordEdit {
+  const { term, reading, meaningKo } = parseNewWord(input);
+  return { term, reading, meaningKo, ...parseNotes(input) };
 }
 
 /** 외부에서 온 후보 중 쓸 수 있는 것만 남기고 중복을 없앤다. */
