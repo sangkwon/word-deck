@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { kanaToHangul, pronunciationOf } from "@/core/pronunciation-ko";
 import type { Word } from "@/core/types";
 import { searchWords } from "@/core/words/search";
+import { MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
 import { messageOf } from "./api";
 import { playExample, speak } from "./sound";
 import { BackIcon, HOME_EVENT, SpeakerIcon } from "./ui";
@@ -143,8 +145,8 @@ export function Wordbook({ words }: { words: Word[] }) {
                     <span lang="ja" className="term">
                       {w.term}
                     </span>
-                    <span lang="ja" className="reading">
-                      {w.reading}
+                    <span className="reading">
+                      <span lang="ja">{w.reading}</span> <span>{pronunciationOf(w)}</span>
                     </span>
                     <span className="meaning">{w.meaningKo}</span>
                     <time dateTime={w.createdAt} title="추가한 날짜">
@@ -182,8 +184,9 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
           <BackIcon />
           단어 목록
         </button>
-        <div lang="ja" className="detail-reading">
-          {word.reading}
+        <div className="detail-reading">
+          <span lang="ja">{word.reading}</span>
+          <span className="detail-hangul">{pronunciationOf(word)}</span>
         </div>
         <div lang="ja" className="detail-term" style={{ "--chars": [...word.term].length } as React.CSSProperties}>
           {word.term}
@@ -195,10 +198,93 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
             발음 듣기
           </button>
         </div>
+        <Notes word={word} />
         <Manage word={word} onLeave={onLeave} />
       </div>
       <Examples word={word} />
     </>
+  );
+}
+
+/** 메모를 보여 주고, 한글 발음과 메모를 고친다. */
+function Notes({ word }: { word: Word }) {
+  const { setNotes, makeMemo, memoing } = useWords();
+  const [draft, setDraft] = useState<{ pronunciation: string; memo: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const auto = kanaToHangul(word.reading, word.term);
+
+  const save = async (d: { pronunciation: string; memo: string }) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const pronunciation = d.pronunciation.trim();
+      // 자동 발음과 같으면 따로 저장하지 않는다.
+      await setNotes(word.id, { pronunciationKo: pronunciation === auto ? "" : pronunciation, memo: d.memo.trim() });
+      setDraft(null);
+    } catch (e) {
+      setMessage(messageOf(e));
+    }
+    setBusy(false);
+  };
+  const fill = async () => {
+    setMessage("");
+    try {
+      if (!(await makeMemo(word.id))) setMessage("이 단어에는 덧붙일 메모를 찾지 못했습니다.");
+    } catch (e) {
+      setMessage(messageOf(e));
+    }
+  };
+
+  if (draft)
+    return (
+      <form
+        className="notes"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) void save(draft);
+        }}
+      >
+        <label htmlFor="n-pronunciation">한글 발음</label>
+        <input id="n-pronunciation" autoComplete="off" maxLength={MAX_QUERY} placeholder={auto} value={draft.pronunciation} onChange={(e) => setDraft({ ...draft, pronunciation: e.target.value })} />
+        <label htmlFor="n-memo">메모</label>
+        <textarea id="n-memo" rows={3} maxLength={MAX_MEMO} value={draft.memo} onChange={(e) => setDraft({ ...draft, memo: e.target.value })} />
+        {message && <p role="alert">{message}</p>}
+        <div className="buttons">
+          <button type="submit" className="btn pill accent" disabled={busy}>
+            저장
+          </button>
+          <button type="button" className="btn pill outline" disabled={busy} onClick={() => setDraft(null)}>
+            취소
+          </button>
+        </div>
+      </form>
+    );
+
+  return (
+    <div className="notes">
+      <h2 className="notes-title">메모</h2>
+      <div aria-live="polite">
+        {word.memo ? <p className="memo">{word.memo}</p> : <p>{memoing.has(word.id) ? "메모를 만드는 중입니다." : message || "아직 메모가 없습니다."}</p>}
+      </div>
+      <div className="notes-actions">
+        {!word.memo && !memoing.has(word.id) && (
+          <button type="button" className="link" onClick={() => void fill()}>
+            메모 자동으로 채우기
+          </button>
+        )}
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            setMessage("");
+            setDraft({ pronunciation: pronunciationOf(word), memo: word.memo });
+          }}
+        >
+          발음·메모 고치기
+        </button>
+      </div>
+    </div>
   );
 }
 

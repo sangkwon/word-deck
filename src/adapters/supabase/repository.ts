@@ -7,7 +7,7 @@ import type { Example, ExamplesStatus, NewExample, Pos, Segment, Word, WordSourc
 import { currentUserId } from "./client";
 
 const BUCKET = "example-audio";
-const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, hidden_at, created_at";
+const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, hidden_at, pronunciation_ko, memo, created_at";
 const EXAMPLE_COLUMNS = "id, text, meaning_ko, segments, target_start, target_end, is_base_form, audio_path, created_at";
 
 type ExampleRow = {
@@ -31,6 +31,8 @@ type WordRow = {
   source: WordSource;
   examples_status: ExamplesStatus;
   hidden_at: string | null;
+  pronunciation_ko: string;
+  memo: string;
   created_at: string;
   examples?: ExampleRow[];
 };
@@ -56,6 +58,8 @@ const toWord = (r: WordRow): Word => ({
   source: r.source,
   examplesStatus: r.examples_status,
   hidden: r.hidden_at !== null,
+  pronunciationKo: r.pronunciation_ko,
+  memo: r.memo,
   createdAt: r.created_at,
   examples: (r.examples ?? []).map(toExample),
 });
@@ -114,6 +118,16 @@ export function supabaseRepository(db: SupabaseClient): Repository {
       await run(
         db.from("words").update({ hidden_at: hidden ? new Date().toISOString() : null }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id),
       );
+    },
+    async setNotes(id, { pronunciationKo, memo }) {
+      await run(db.from("words").update({ pronunciation_ko: pronunciationKo, memo }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id));
+    },
+    async fillMemo(id, memo) {
+      const mine = () => db.from("words").update({ memo }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id);
+      const filled = await run(mine().eq("memo", "").select("memo"));
+      if (filled?.length) return memo;
+      // 만드는 사이에 직접 적은 메모가 있으면 그것을 돌려준다.
+      return (await this.getWord(id))?.memo ?? "";
     },
     async saveExamples(wordId, examples: NewExample[]) {
       const rows = await run(

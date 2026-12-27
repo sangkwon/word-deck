@@ -13,11 +13,39 @@ test("한국어로 찾아 추가하고, 예문을 보고, 삭제한다", async (
   await expect(page.getByText("추가했습니다: 塩, 소금")).toBeVisible();
   await expect(page.getByRole("heading", { name: "내 단어 6개" })).toBeVisible();
 
-  if (isPhone()) await page.getByRole("button", { name: "塩 しお 소금" }).click();
+  if (isPhone()) await page.getByRole("button", { name: "塩 しお 시오 소금" }).click();
   await expect(page.getByText("소금을 조금 넣어 주세요.")).toBeVisible();
+  await expect(page.getByText("맛이 짜다 = しょっぱい (숍파이)")).toBeVisible();
   await page.getByRole("button", { name: "삭제", exact: true }).click();
   await page.getByRole("button", { name: "삭제하기" }).click();
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+});
+
+test("한글 발음을 보여 주고, 메모를 자동으로 채우고, 둘 다 고칠 수 있다", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "切符 きっぷ 킵푸 표" }).click();
+  const detail = page.getByLabel("선택한 단어");
+  await expect(detail.getByText("킵푸", { exact: true })).toBeVisible();
+  await expect(detail.getByText("아직 메모가 없습니다.")).toBeVisible();
+  await detail.getByRole("button", { name: "메모 자동으로 채우기" }).click();
+  await expect(detail.getByText("비슷한 말: チケット (치켓토), 공연 표에도 씀")).toBeVisible();
+
+  await detail.getByRole("button", { name: "발음·메모 고치기" }).click();
+  await detail.getByLabel("한글 발음").fill("킷푸");
+  await detail.getByLabel("메모").fill("역에서 사는 표\n직접 적음");
+  await detail.getByRole("button", { name: "저장" }).click();
+  await expect(detail.getByText("역에서 사는 표")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "切符 きっぷ 킷푸 표" }).click();
+  await expect(detail.getByText("직접 적음")).toBeVisible();
+
+  // 발음을 비우면 자동 발음으로 돌아간다.
+  await detail.getByRole("button", { name: "발음·메모 고치기" }).click();
+  await detail.getByLabel("한글 발음").fill("");
+  await detail.getByLabel("메모").fill("");
+  await detail.getByRole("button", { name: "저장" }).click();
+  await expect(detail.getByText("킵푸", { exact: true })).toBeVisible();
+  await expect(detail.getByText("아직 메모가 없습니다.")).toBeVisible();
 });
 
 test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다", async ({ page }) => {
@@ -30,7 +58,7 @@ test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다",
   await page.getByRole("button", { name: "추가", exact: true }).click();
   await expect(page.getByText("추가했습니다: 梨, 배 (과일)")).toBeVisible();
 
-  if (isPhone()) await page.getByRole("button", { name: "梨 なし 배 (과일)" }).click();
+  if (isPhone()) await page.getByRole("button", { name: "梨 なし 나시 배 (과일)" }).click();
   await page.getByRole("button", { name: "삭제", exact: true }).click();
   await page.getByRole("button", { name: "삭제하기" }).click();
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
@@ -46,7 +74,7 @@ test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 
   await expect(page.getByText("읽기를 히라가나로 입력해 주세요.")).toBeVisible();
   await page.getByLabel("읽기", { exact: true }).fill("まど");
   await page.getByRole("button", { name: "추가", exact: true }).click();
-  if (isPhone()) await page.getByRole("button", { name: "窓 まど 창문" }).click();
+  if (isPhone()) await page.getByRole("button", { name: "窓 まど 마도 창문" }).click();
   await expect(page.getByRole("button", { name: "다시 만들기" })).toBeVisible();
   await page.getByRole("button", { name: "삭제", exact: true }).click();
   await page.getByRole("button", { name: "삭제하기" }).click();
@@ -56,8 +84,8 @@ test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 
 test("외운 단어를 감추면 목록과 퀴즈에서 빠지고, 다시 꺼낼 수 있다", async ({ page }) => {
   await page.goto("/");
   const today = new Date().toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
-  await expect(page.getByRole("button", { name: `散歩 さんぽ 산책 ${today}` })).toBeVisible();
-  await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
+  await expect(page.getByRole("button", { name: `散歩 さんぽ 산포 산책 ${today}` })).toBeVisible();
+  await page.getByRole("button", { name: "散歩 さんぽ 산포 산책" }).click();
   await page.getByRole("button", { name: "다 외웠어요, 감추기" }).click();
   await expect(page.getByText("散歩 단어를 감췄습니다.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "내 단어 4개" })).toBeVisible();
@@ -66,13 +94,13 @@ test("외운 단어를 감추면 목록과 퀴즈에서 빠지고, 다시 꺼낼
 
   await page.goto("/");
   await page.getByRole("button", { name: "감춘 단어 1개 보기" }).click();
-  await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
+  await page.getByRole("button", { name: "散歩 さんぽ 산포 산책" }).click();
   await page.getByRole("button", { name: "다시 보이기" }).click();
   await expect(page.getByRole("heading", { name: "감춘 단어 0개" })).toBeVisible();
   await page.getByRole("button", { name: "내 단어 보기" }).click();
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
 
-  await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
+  await page.getByRole("button", { name: "散歩 さんぽ 산포 산책" }).click();
   await page.getByRole("button", { name: "다 외웠어요, 감추기" }).click();
   await page.getByRole("button", { name: "되돌리기" }).click();
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
@@ -92,11 +120,11 @@ test("단어장에서 뜻, 표기, 읽기로 찾는다", async ({ page }) => {
 
   // 감춘 단어는 따로 알려 준다.
   await search.fill("산책");
-  await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
+  await page.getByRole("button", { name: "散歩 さんぽ 산포 산책" }).click();
   await page.getByRole("button", { name: "다 외웠어요, 감추기" }).click();
   await page.getByRole("button", { name: "감춘 단어 1개 보기" }).click();
   await expect(rows).toHaveText(/散歩/);
-  await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
+  await page.getByRole("button", { name: "散歩 さんぽ 산포 산책" }).click();
   await page.getByRole("button", { name: "다시 보이기" }).click();
   await page.getByRole("button", { name: "내 단어 보기" }).click();
 
@@ -121,7 +149,7 @@ test("단어장에 없는 말은 같은 칸에서 사전을 찾아 바로 추가
   await expect(page.getByText("이미 단어장에 있는 단어입니다.")).toBeVisible();
   await expect(page.getByRole("button", { name: "猫 추가" })).toHaveCount(0);
 
-  if (isPhone()) await page.getByRole("button", { name: "猫 ねこ 고양이" }).click();
+  if (isPhone()) await page.getByRole("button", { name: "猫 ねこ 네코 고양이" }).click();
   await page.getByRole("button", { name: "삭제", exact: true }).click();
   await page.getByRole("button", { name: "삭제하기" }).click();
   await page.getByLabel("단어 찾기").fill("");
@@ -241,11 +269,11 @@ test("일본어 입력: 로마자를 가나로 바꾸고, 글자판으로도 친
 test("폰에서는 뒤로 가기로 목록에 돌아온다", async ({ page }) => {
   test.skip(!isPhone());
   await page.goto("/");
-  await page.getByRole("button", { name: "約束 やくそく 약속" }).click();
+  await page.getByRole("button", { name: "約束 やくそく 야쿠소쿠 약속" }).click();
   await expect(page.getByLabel("단어 찾기")).toBeHidden();
   await page.goBack();
   await expect(page.getByLabel("단어 찾기")).toBeVisible();
-  await page.getByRole("button", { name: "約束 やくそく 약속" }).click();
+  await page.getByRole("button", { name: "約束 やくそく 야쿠소쿠 약속" }).click();
   await page.getByRole("button", { name: "단어 목록" }).click();
   await expect(page.getByLabel("단어 찾기")).toBeVisible();
 });

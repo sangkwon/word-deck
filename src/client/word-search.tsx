@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { finishKana, markLastKana, romajiToKana, settledKana } from "@/core/kana-input";
 import type { CachedLookup } from "@/core/ports";
+import { pronunciationOf } from "@/core/pronunciation-ko";
 import { detectInputLang, isKana, normalizeInput } from "@/core/text";
 import type { Candidate, Word, WordSource } from "@/core/types";
 import { MAX_QUERY } from "@/core/words/validate";
@@ -232,6 +233,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
                   {c.term}
                 </span>
                 <span lang="ja">{c.reading}</span>
+                <span>{pronunciationOf(c)}</span>
                 <span className="hit-meaning">{c.meaningKo}</span>
                 {c.note && <span className="hit-note">{c.note}</span>}
               </div>
