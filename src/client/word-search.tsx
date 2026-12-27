@@ -61,6 +61,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     caret.current = null;
   });
 
+  const looking = busy && !found && !draft;
   const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading);
   const has = (c: Candidate) => saved(c) !== undefined;
   const reset = (message: string) => {
@@ -120,7 +121,9 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
 
     const asked = kana ? finishKana(query) : query;
     if (asked !== query) change(asked);
-    reset("사전에서 찾는 중입니다.");
+    if (detectInputLang(normalizeInput(asked)) === "unknown")
+      return reset(kana ? "한국어나 일본어로 입력해 주세요." : "한국어나 일본어로 입력해 주세요. 로마자로 치려면 위의 ‘일본어 입력’을 켜세요.");
+    reset("사전에서 찾는 중입니다. 몇 초 걸릴 수 있어요.");
     const mine = request.current;
     setBusy(true);
     try {
@@ -131,7 +134,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
       if (!n) setDraft(blankDraft(asked));
       setHint(
         !n
-          ? "사전에서 찾지 못했습니다. 직접 채워서 추가할 수 있어요."
+          ? `‘${asked}’에 맞는 단어를 찾지 못했습니다. 철자를 확인하거나, 아래에 직접 입력해 추가하세요.`
           : n > 1
             ? "여러 단어를 찾았습니다. 추가할 단어를 고르세요."
             : has(result.candidates[0])
@@ -141,7 +144,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     } catch (err) {
       if (mine !== request.current) return;
       setDraft(blankDraft(asked));
-      setHint(`${messageOf(err)} 직접 채워서 추가할 수도 있어요.`);
+      setHint(`사전 검색을 하지 못했습니다. ${messageOf(err)} 아래에 직접 입력해 추가할 수도 있어요.`);
     }
     setBusy(false);
   };
@@ -181,12 +184,13 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
               change(before + text.slice(at));
             }}
           />
-          <button type="submit" className="btn dark" disabled={busy}>
-            사전 검색
+          <button type="submit" className={looking ? "btn dark looking" : "btn dark"} disabled={busy}>
+            {looking && <span className="spinner" aria-hidden="true" />}
+            {looking ? "찾는 중" : "사전 검색"}
           </button>
         </div>
         <div id="f-hint" className="hint" aria-live="polite">
-          {hint || (kana ? "로마자를 치면 가나로 바뀝니다. 한국어도 됩니다." : "내 단어는 바로 보이고, 새 단어는 사전에서 찾아 추가합니다.")}
+          {hint || (query.trim() ? "내 단어에 없으면 ‘사전 검색’을 눌러 찾으세요." : kana ? "로마자를 치면 가나로 바뀝니다. 한국어도 됩니다." : "내 단어는 바로 보이고, 새 단어는 사전에서 찾아 추가합니다.")}
         </div>
       </form>
 

@@ -76,6 +76,46 @@ describe("Gemini", () => {
     await geminiGenerator(gemini).findWords("塩", "study");
     expect(asked).toEqual(["main", "backup", "backup"]);
   });
+  it("사전 검색은 앞 모델의 답이 늦으면 다음 모델에도 묻고, 먼저 온 답을 쓴다", async () => {
+    vi.useFakeTimers();
+    try {
+      const asked: string[] = [];
+      let slow: AbortSignal | undefined;
+      const gemini = fakeGemini((req) => {
+        const { model, config } = req as { model: string; config: { abortSignal: AbortSignal } };
+        asked.push(model.replace(/\d+$/, ""));
+        if (!model.startsWith("main")) return Promise.resolve({ text: '{"words":[{"term":"猫","reading":"ねこ","meaningKo":"고양이","pos":"noun","note":""}]}' });
+        slow = config.abortSignal;
+        return new Promise(() => {});
+      });
+      const found = geminiGenerator(gemini).findWords("ねこ", "study");
+      await vi.advanceTimersByTimeAsync(3_900);
+      expect(asked).toEqual(["main"]);
+      await vi.advanceTimersByTimeAsync(200);
+      expect((await found)[0].term).toBe("猫");
+      expect(slow?.aborted).toBe(true);
+      // 늦은 모델은 잠시 뒤로 미룬다.
+      await geminiGenerator(gemini).findWords("いぬ", "study");
+      expect(asked).toEqual(["main", "backup", "backup"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("다음 모델이 실패해도 늦은 앞 모델의 답을 기다린다", async () => {
+    vi.useFakeTimers();
+    try {
+      const gemini = fakeGemini((req) =>
+        (req as { model: string }).model.startsWith("main")
+          ? new Promise((resolve) => setTimeout(() => resolve({ text: '{"words":[]}' }), 6_000))
+          : Promise.reject(new ApiError({ status: 503, message: "high demand" })),
+      );
+      const found = geminiGenerator(gemini).findWords("ねこ", "study");
+      await vi.advanceTimersByTimeAsync(6_100);
+      expect(await found).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("음성 합성은 speechConfig를 받는 v1beta로 보낸다", async () => {
     const wav = Buffer.from(encodeWav(new Float32Array(10))).toString("base64");
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ candidates: [{ content: { parts: [{ inlineData: { data: wav } }] } }] }));

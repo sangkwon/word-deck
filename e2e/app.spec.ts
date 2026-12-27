@@ -40,6 +40,7 @@ test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 
   await page.goto("/");
   await page.getByLabel("단어 찾기").fill("창문");
   await page.getByRole("button", { name: "사전 검색" }).click();
+  await expect(page.getByText("‘창문’에 맞는 단어를 찾지 못했습니다.")).toBeVisible();
   await page.getByLabel("일본어", { exact: true }).fill("窓");
   await page.getByRole("button", { name: "추가", exact: true }).click();
   await expect(page.getByText("읽기를 히라가나로 입력해 주세요.")).toBeVisible();
@@ -125,6 +126,32 @@ test("단어장에 없는 말은 같은 칸에서 사전을 찾아 바로 추가
   await page.getByRole("button", { name: "삭제하기" }).click();
   await page.getByLabel("단어 찾기").fill("");
   await expect(page.getByRole("heading", { name: "내 단어 5개", exact: true })).toBeVisible();
+});
+
+test("사전 검색을 못 하면 까닭을 알려 준다", async ({ page }) => {
+  await page.goto("/");
+  const input = page.getByLabel("단어 찾기");
+  // 로마자는 사전에 묻지 않고, 일본어 입력을 켜라고 알린다.
+  await input.fill("shio");
+  await input.press("Enter");
+  await expect(page.getByText("로마자로 치려면 위의 ‘일본어 입력’을 켜세요.")).toBeVisible();
+  await expect(page.getByLabel("일본어", { exact: true })).toHaveCount(0);
+
+  // 못 찾은 것과 사전이 응답하지 않은 것을 구별한다.
+  let answer = () => {};
+  const wait = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/lookup", async (route) => {
+    await wait;
+    await route.fulfill({ status: 502, json: { code: "unavailable" } });
+  });
+  await input.fill("ねこ");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "찾는 중" })).toBeDisabled();
+  await expect(page.locator(".spinner")).toBeVisible();
+  answer();
+  await expect(page.getByText("사전 검색을 하지 못했습니다.")).toBeVisible();
+  await expect(page.locator(".spinner")).toHaveCount(0);
+  await expect(page.getByLabel("읽기", { exact: true })).toHaveValue("ねこ");
 });
 
 test("일본어 입력: 로마자를 가나로 바꾸고, 글자판으로도 친다", async ({ page }) => {
