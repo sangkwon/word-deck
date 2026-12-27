@@ -21,15 +21,18 @@ const LONGEST = Math.max(...[...KANA.keys()].map((k) => k.length));
 
 /**
  * 로마자를 히라가나로 바꾼다. 아직 소리가 되지 않은 끝의 자음(sh, n)과 로마자가 아닌 글자는 그대로 둔다.
+ * 대문자로 친 줄임말(TV, NHK)도 그대로 둔다. 첫 글자만 대문자면(Shio) 바꾼다.
  * ん은 다음 자음을 치면 저절로 되고, na처럼 이어질 때는 n 뒤에 '나 띄어쓰기를 넣는다.
  */
 export function romajiToKana(input: string): string {
   let out = "";
   let i = 0;
   while (i < input.length) {
-    const rest = input.slice(i).toLowerCase();
+    const capital = /[A-Z]/.test(input[i]);
+    const rest = input[i].toLowerCase() + input.slice(i + 1);
     let size = Math.min(LONGEST, rest.length);
     while (size && !KANA.has(rest.slice(0, size))) size--;
+    if (capital && size === 1) size = 0;
     if (size) {
       out += KANA.get(rest.slice(0, size));
       i += size;
@@ -51,10 +54,10 @@ export function romajiToKana(input: string): string {
 }
 
 /** 다 친 글. 끝에 남은 n이나 nn은 ん으로 본다. */
-export const finishKana = (input: string) => romajiToKana(input).replace(/ん?n$/i, "ん");
+export const finishKana = (input: string) => romajiToKana(input).replace(/ん?n$/, "ん");
 
 /** 치는 중인 끝의 로마자를 뺀 글. 목록을 거를 때 쓴다. */
-export const settledKana = (input: string) => input.replace(/[a-z]+$/i, "");
+export const settledKana = (input: string) => input.replace(/[a-z]+$/, "");
 
 export type KanaMark = "゛" | "゜" | "小";
 const COMBINING = { "゛": "\u3099", "゜": "\u309a" };
