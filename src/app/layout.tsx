@@ -3,6 +3,7 @@ import { IBM_Plex_Sans_KR, Klee_One } from "next/font/google";
 import type { ReactNode } from "react";
 import { Header } from "@/client/ui";
 import { WordsProvider } from "@/client/words-context";
+import { deployVersion } from "@/core/version";
 import "./globals.css";
 
 const sans = IBM_Plex_Sans_KR({ weight: ["400", "500", "600", "700"], subsets: ["latin"], preload: false, variable: "--font-sans" });
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko" className={`${sans.variable} ${klee.variable}`}>
       <body>
-        <Header />
+        <Header version={deployVersion(process.env)} />
         <WordsProvider>{children}</WordsProvider>
       </body>
     </html>

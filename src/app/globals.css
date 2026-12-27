@@ -69,6 +69,7 @@ a { color: var(--ink); }
   border-bottom: 1px solid var(--line);
 }
 .brand { font-size: 20px; font-weight: 700; }
+.version { font-size: 12px; font-weight: 400; color: var(--muted); }
 .header nav { display: flex; gap: 0 24px; }
 .header a { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
 .header a:hover { color: var(--accent); }

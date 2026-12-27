@@ -12,11 +12,14 @@ const PAGES = [
   ["/speak", "따라 읽기"],
 ] as const;
 
-export function Header() {
+export function Header({ version }: { version: string | null }) {
   const path = usePathname();
   return (
     <header className="header">
-      <div className="brand">일본어 단어장</div>
+      <div className="brand">
+        일본어 단어장{" "}
+        {version && <small className="version">{version}</small>}
+      </div>
       <nav aria-label="주요 화면">
         {PAGES.map(([href, label]) => (
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
