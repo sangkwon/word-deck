@@ -37,10 +37,13 @@ const EXAMPLE = `당신은 한국인 학습자를 위한 일본어 교사입니�
 term이 猫일 때 예문 하나의 보기:
 {"text":"猫が寝ています。","meaningKo":"고양이가 자고 있습니다.","segments":[{"text":"猫が","reading":"ねこが"},{"text":"寝ています。","reading":"ねています"}],"targetText":"猫"}`;
 
+/** 사전 검색은 사람이 보며 기다리므로, 이만큼(밀리초) 답이 없으면 다음 모델에도 묻는다. */
+const FIND_PATIENCE = 4_000;
+
 export function geminiGenerator(gemini: Gemini): WordGenerator {
   return {
     async findWords(query, from) {
-      return (await generateJson(gemini, FIND, [{ text: JSON.stringify({ from, query }) }], Words)).value.words;
+      return (await generateJson(gemini, FIND, [{ text: JSON.stringify({ from, query }) }], Words, FIND_PATIENCE)).value.words;
     },
     async makeExamples({ term, reading, meaningKo }, count) {
       return (await generateJson(gemini, EXAMPLE, [{ text: JSON.stringify({ term, reading, meaningKo, count }) }], Examples)).value.examples;

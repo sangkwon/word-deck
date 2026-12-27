@@ -33,32 +33,72 @@ const byAvailability = (models: string[]) => {
   return [...models.filter((m) => !busy(m)), ...models.filter(busy)];
 };
 
-export async function withModels<T>(models: string[], run: (model: string) => Promise<T>): Promise<{ value: T; model: string }> {
-  const errors: AppError[] = [];
-  for (const model of byAvailability(models)) {
-    try {
-      const value = await run(model);
-      busyUntil.delete(model);
-      return { value, model };
-    } catch (e) {
-      const error = toAppError(e);
-      if (!isTemporary(e)) throw error;
-      errors.push(error);
-      busyUntil.set(model, Date.now() + COOLDOWN);
-      console.warn(`Gemini ${model} 실패`, e instanceof Error ? e.message.slice(0, 200) : e);
-    }
-  }
-  // 모든 모델이 한도에 닿았을 때만 한도 초과로 알린다. 하나라도 붐빈 것이면 잠시 뒤에 될 수 있다.
-  throw errors.find((e) => e.code !== "rate_limited") ?? errors[0];
+/**
+ * 앞 모델이 실패하면 다음 모델을 부르고, 가장 먼저 온 답을 쓴다.
+ * patience(밀리초)를 주면, 그 안에 답이 없을 때 앞 모델을 끊지 않은 채 다음 모델에도 묻는다.
+ */
+export function withModels<T>(models: string[], run: (model: string, signal: AbortSignal) => Promise<T>, patience?: number): Promise<{ value: T; model: string }> {
+  return new Promise((resolve, reject) => {
+    const queue = byAvailability(models);
+    const errors: AppError[] = [];
+    const others = new AbortController();
+    let waiting = 0;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const setBusy = (model: string) => busyUntil.set(model, Date.now() + COOLDOWN);
+    const finish = (settle: () => void) => {
+      done = true;
+      clearTimeout(timer);
+      settle();
+      others.abort();
+    };
+
+    const next = () => {
+      clearTimeout(timer);
+      const model = queue.shift();
+      if (!model) {
+        // 모든 모델이 한도에 닿았을 때만 한도 초과로 알린다. 하나라도 붐빈 것이면 잠시 뒤에 될 수 있다.
+        if (!waiting) finish(() => reject(errors.find((e) => e.code !== "rate_limited") ?? errors[0]));
+        return;
+      }
+      waiting++;
+      if (patience && queue.length) {
+        timer = setTimeout(() => {
+          console.warn(`Gemini ${model} 응답이 늦어 다음 모델도 부름`);
+          setBusy(model);
+          next();
+        }, patience);
+      }
+      run(model, others.signal).then(
+        (value) => {
+          if (done) return;
+          busyUntil.delete(model);
+          finish(() => resolve({ value, model }));
+        },
+        (e) => {
+          waiting--;
+          if (done) return;
+          const error = toAppError(e);
+          if (!isTemporary(e)) return finish(() => reject(error));
+          errors.push(error);
+          setBusy(model);
+          console.warn(`Gemini ${model} 실패`, e instanceof Error ? e.message.slice(0, 200) : e);
+          next();
+        },
+      );
+    };
+    next();
+  });
 }
 
 /** 정해진 형식의 JSON으로 답을 받는다. 실제로 답한 모델 이름도 함께 준다. */
-export const generateJson = <S extends z.ZodType>({ ai, textModels }: Gemini, system: string, parts: Part[], schema: S): Promise<{ value: z.infer<S>; model: string }> =>
-  withModels(textModels, async (model) => {
+export const generateJson = <S extends z.ZodType>({ ai, textModels }: Gemini, system: string, parts: Part[], schema: S, patience?: number): Promise<{ value: z.infer<S>; model: string }> =>
+  withModels(textModels, async (model, abortSignal) => {
     const res = await ai.models.generateContent({
       model,
       contents: [{ role: "user", parts }],
       config: {
+        abortSignal,
         systemInstruction: system,
         responseMimeType: "application/json",
         responseJsonSchema: z.toJSONSchema(schema),
@@ -66,4 +106,4 @@ export const generateJson = <S extends z.ZodType>({ ai, textModels }: Gemini, sy
       },
     });
     return schema.parse(JSON.parse(res.text ?? ""));
-  });
+  }, patience);
