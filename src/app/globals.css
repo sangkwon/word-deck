@@ -96,7 +96,10 @@ a { color: var(--ink); }
 .kana-keys button { font-size: 20px; }
 .kana-tools button { font-size: 14px; }
 .add-line { display: flex; gap: 8px; }
-.add-line input { flex: 1 1 auto; min-width: 0; height: 56px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; font-size: 20px; appearance: none; }
+.add-field { position: relative; flex: 1 1 auto; min-width: 0; }
+.add-field .icon { position: absolute; top: 4px; right: 4px; }
+.add-line input { width: 100%; height: 56px; padding: 0 52px 0 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; font-size: 20px; appearance: none; }
+.add-line input::-webkit-search-cancel-button { display: none; }
 .add-line input::placeholder { color: #857270; }
 .add-line .btn { width: 116px; height: 56px; padding: 0; }
 .add-line .looking { opacity: 1; }
@@ -106,6 +109,7 @@ a { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: blink 1.6s ease-in-out infinite; } }
 @keyframes blink { 50% { opacity: 0.3; } }
 .hint { min-height: 23px; margin-top: 8px; font-size: 15px; color: var(--muted); }
+.home { align-self: flex-start; display: flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; padding: 0 8px 0 0; border: 0; background: none; font-weight: 600; color: var(--accent); }
 .hits { list-style: none; margin: 0; padding: 4px 16px; border-radius: 10px; background: var(--blush); }
 .hits li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 8px; padding: 12px 0; }
 .hits li + li { border-top: 1px solid var(--blush-line); }

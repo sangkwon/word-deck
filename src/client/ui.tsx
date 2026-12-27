@@ -12,6 +12,9 @@ const PAGES = [
   ["/speak", "따라 읽기"],
 ] as const;
 
+/** 단어장을 보는 중에 단어장 메뉴를 눌렀다는 신호 */
+export const HOME_EVENT = "word-deck:home";
+
 export function Header({ version }: { version: string | null }) {
   const path = usePathname();
   return (
@@ -22,12 +25,29 @@ export function Header({ version }: { version: string | null }) {
       </div>
       <nav aria-label="주요 화면">
         {PAGES.map(([href, label]) => (
-          <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
+          <Link
+            key={href}
+            href={href}
+            aria-current={path === href ? "page" : undefined}
+            onNavigate={(e) => {
+              if (href !== "/" || path !== "/") return;
+              e.preventDefault();
+              window.dispatchEvent(new Event(HOME_EVENT));
+            }}
+          >
             {label}
           </Link>
         ))}
       </nav>
     </header>
+  );
+}
+
+export function BackIcon() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
   );
 }
 
