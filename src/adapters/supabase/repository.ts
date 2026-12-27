@@ -82,6 +82,24 @@ async function run<T>(query: PromiseLike<Result<T>>): Promise<T> {
 export function supabaseRepository(db: SupabaseClient, user_id: string): Repository {
   const words = () =>
     db.from("words").select(`${WORD_COLUMNS}, examples (${EXAMPLE_COLUMNS})`).eq("user_id", user_id);
+  const exampleRow = (word_id: string, e: NewExample) => ({
+    user_id,
+    word_id,
+    text: e.text,
+    meaning_ko: e.meaningKo,
+    segments: e.segments,
+    target_start: e.targetStart,
+    target_end: e.targetEnd,
+    is_base_form: e.isBaseForm,
+  });
+  const audioPaths = async (wordId: string) => {
+    const rows = await run(db.from("examples").select("audio_path").eq("word_id", wordId).eq("user_id", user_id).not("audio_path", "is", null));
+    return (rows ?? []).map((r) => r.audio_path as string);
+  };
+  /** 파일 정리는 실패해도 이미 지운 행을 되돌리지 않는다. */
+  const removeAudio = async (paths: string[]) => {
+    if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => {});
+  };
 
   return {
     async listWords() {
@@ -106,19 +124,64 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       return toWord(row!);
     },
     async deleteWord(id) {
-      const rows = await run(db.from("examples").select("audio_path").eq("word_id", id).eq("user_id", user_id).not("audio_path", "is", null));
+      const paths = await audioPaths(id);
       await run(db.from("words").delete().eq("id", id).eq("user_id", user_id));
-      const paths = (rows ?? []).map((r) => r.audio_path as string);
-      // 파일 정리는 실패해도 단어 삭제를 되돌리지 않는다.
-      if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => {});
+      await removeAudio(paths);
     },
     async setHidden(id, hidden) {
       await run(
         db.from("words").update({ hidden_at: hidden ? new Date().toISOString() : null }).eq("id", id).eq("user_id", user_id),
       );
     },
-    async setNotes(id, { pronunciationKo, memo }) {
-      await run(db.from("words").update({ pronunciation_ko: pronunciationKo, memo }).eq("id", id).eq("user_id", user_id));
+    async editWord(id, { term, reading, meaningKo, pronunciationKo, memo }, dropExamples) {
+      const change = { term, reading, meaning_ko: meaningKo, pronunciation_ko: pronunciationKo, memo };
+      await run(
+        db.from("words").update(dropExamples ? { ...change, examples_status: "pending" } : change).eq("id", id).eq("user_id", user_id),
+      );
+      if (!dropExamples) return;
+      const paths = await audioPaths(id);
+      await run(db.from("examples").delete().eq("word_id", id).eq("user_id", user_id));
+      await removeAudio(paths);
+    },
+    async importWords(list) {
+      const keyOf = (w: { term: string; reading: string }) => `${w.term}\n${w.reading}`;
+      const added = await run(
+        db
+          .from("words")
+          .upsert(
+            list.map((w) => ({
+              user_id,
+              lang: STUDY_LANG,
+              term: w.term,
+              reading: w.reading,
+              meaning_ko: w.meaningKo,
+              pos: w.pos,
+              source: w.source,
+              hidden_at: w.hidden ? new Date().toISOString() : null,
+              pronunciation_ko: w.pronunciationKo,
+              memo: w.memo,
+              created_at: w.createdAt,
+            })),
+            { onConflict: "user_id,lang,term,reading", ignoreDuplicates: true },
+          )
+          .select("id, term, reading"),
+      );
+      if (!added?.length) return 0;
+      const examples = new Map(list.map((w) => [keyOf(w), w.examples]));
+      const rows = added.flatMap((w) => (examples.get(keyOf(w)) ?? []).map((e) => exampleRow(w.id, e)));
+      if (rows.length) {
+        try {
+          await run(db.from("examples").insert(rows));
+          await run(
+            db.from("words").update({ examples_status: "ready" }).in("id", [...new Set(rows.map((r) => r.word_id))]).eq("user_id", user_id),
+          );
+        } catch (e) {
+          // 단어만 남으면 다시 가져올 때 건너뛰므로, 넣은 단어를 되돌린다.
+          await run(db.from("words").delete().in("id", added.map((w) => w.id)).eq("user_id", user_id)).catch(() => {});
+          throw e;
+        }
+      }
+      return added.length;
     },
     async fillMemo(id, memo) {
       const mine = () => db.from("words").update({ memo }).eq("id", id).eq("user_id", user_id);
@@ -131,18 +194,7 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       const rows = await run(
         db
           .from("examples")
-          .insert(
-            examples.map((e) => ({
-              user_id,
-              word_id: wordId,
-              text: e.text,
-              meaning_ko: e.meaningKo,
-              segments: e.segments,
-              target_start: e.targetStart,
-              target_end: e.targetEnd,
-              is_base_form: e.isBaseForm,
-            })),
-          )
+          .insert(examples.map((e) => exampleRow(wordId, e)))
           .select(EXAMPLE_COLUMNS)
           .overrideTypes<ExampleRow[], { merge: false }>(),
       );

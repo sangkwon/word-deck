@@ -1,6 +1,6 @@
 import type { AppErrorCode } from "@/core/errors";
 import type { AssessResult, CachedLookup } from "@/core/ports";
-import type { AccountStatus, Candidate, Example, QuizAttempt, Word, WordNotes, WordSource } from "@/core/types";
+import type { AccountStatus, Candidate, Example, PortableWord, QuizAttempt, Word, WordEdit, WordSource } from "@/core/types";
 
 const MESSAGES: Record<AppErrorCode, string> = {
   invalid_input: "입력한 내용을 확인해 주세요.",
@@ -48,7 +48,9 @@ export const api = {
   addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
   deleteWord: async (id: string) => void (await send(`words/${id}`, { method: "DELETE" })),
   setHidden: async (id: string, hidden: boolean) => void (await patch(`words/${id}`, { hidden })),
-  setNotes: async (id: string, notes: WordNotes) => void (await patch(`words/${id}`, notes)),
+  editWord: async (id: string, edit: WordEdit): Promise<Word> => (await patch(`words/${id}`, edit)).json(),
+  /** 넣은 개수를 돌려준다. */
+  importWords: async (words: PortableWord[]): Promise<number> => (await (await post("words/import", { words })).json()).added,
   makeMemo: async (id: string): Promise<string> => (await (await post(`words/${id}/memo`)).json()).memo,
   makeExamples: async (wordId: string): Promise<Example[]> => (await post(`words/${wordId}/examples`)).json(),
   exampleAudio: async (id: string): Promise<Blob> => (await post(`examples/${id}/audio`)).blob(),

@@ -46,8 +46,11 @@ export type Word = NewWord & {
   examples: Example[];
 };
 
-/** 단어 화면에서 고칠 수 있는 것 */
 export type WordNotes = Pick<Word, "pronunciationKo" | "memo">;
+/** 단어 화면에서 고칠 수 있는 것 */
+export type WordEdit = Pick<Word, "term" | "reading" | "meaningKo"> & WordNotes;
+/** 파일로 내보내고 가져오는 단어 */
+export type PortableWord = NewWord & WordNotes & Pick<Word, "hidden" | "createdAt"> & { examples: NewExample[] };
 
 export type QuizKind = "text" | "sound" | "blank";
 

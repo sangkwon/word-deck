@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { guestWords } from "@/core/samples";
-import type { Candidate, Word, WordNotes, WordSource } from "@/core/types";
+import type { Candidate, Word, WordEdit, WordSource } from "@/core/types";
 import { useAccount, useGuest } from "./account";
 import { api, messageOf } from "./api";
 
@@ -13,7 +13,8 @@ type Store = {
   add: (w: Candidate & { source: WordSource }) => Promise<Word>;
   remove: (id: string) => Promise<void>;
   setHidden: (id: string, hidden: boolean) => Promise<void>;
-  setNotes: (id: string, notes: WordNotes) => Promise<void>;
+  /** 일본어를 바꾸면 예문을 새로 만든다. */
+  edit: (id: string, edit: WordEdit) => Promise<void>;
   /** 빈 메모를 AI로 채운다. 덧붙일 말이 없으면 빈 문자열 */
   makeMemo: (id: string) => Promise<string>;
   /** 메모를 만드는 중인 단어 */
@@ -34,7 +35,7 @@ export function useWords(): Store {
 const none: ReadonlySet<string> = new Set();
 const refuse = () => Promise.reject(new Error("로그인해야 쓸 수 있습니다."));
 /** 서버의 단어장이 없을 때. 단어를 바꾸는 기능은 화면에 나오지 않는다. */
-const READ_ONLY = { making: none, memoing: none, add: refuse, remove: refuse, setHidden: refuse, setNotes: refuse, makeMemo: refuse, makeExamples: refuse };
+const READ_ONLY = { making: none, memoing: none, add: refuse, remove: refuse, setHidden: refuse, edit: refuse, makeMemo: refuse, makeExamples: refuse };
 
 /** 로그인했으면 내 단어, 아니면 예시 단어를 준다. */
 export function WordsProvider({ children }: { children: ReactNode }) {
@@ -106,9 +107,11 @@ function MyWords({ children }: { children: ReactNode }) {
         return word;
       },
       makeMemo,
-      setNotes: async (id, notes) => {
-        await api.setNotes(id, notes);
-        patch(id, notes);
+      edit: async (id, edit) => {
+        const before = words?.find((w) => w.id === id);
+        const word = await api.editWord(id, edit);
+        patch(id, word);
+        if (before && before.term !== word.term && !word.examples.length) void makeExamples(id);
       },
       setHidden: async (id, hidden) => {
         await api.setHidden(id, hidden);

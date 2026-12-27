@@ -27,7 +27,9 @@ it("단어장의 모든 요청에 사용자 id가 들어간다", async () => {
     addWord: () => repo.addWord({ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", source: "manual" }),
     deleteWord: () => repo.deleteWord("w"),
     setHidden: () => repo.setHidden("w", true),
-    setNotes: () => repo.setNotes("w", { pronunciationKo: "", memo: "" }),
+    editWord: () => repo.editWord("w", { term: "塩", reading: "しお", meaningKo: "소금", pronunciationKo: "", memo: "" }, true),
+    importWords: () =>
+      repo.importWords([{ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", source: "manual", hidden: false, pronunciationKo: "", memo: "", createdAt: "2026-12-27T00:00:00Z", examples: [example] }]),
     fillMemo: () => repo.fillMemo("w", "메모"),
     saveExamples: () => repo.saveExamples("w", [example]),
     setExamplesStatus: () => repo.setExamplesStatus("w", "ready"),

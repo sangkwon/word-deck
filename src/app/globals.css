@@ -164,7 +164,7 @@ a { color: var(--ink); }
 .notes input, .notes textarea { display: block; width: 100%; margin-bottom: 12px; padding: 0 12px; border: 1px solid #8f7a77; border-radius: 6px; background: #fff; }
 .notes input { height: 48px; }
 .notes textarea { padding: 10px 12px; resize: vertical; }
-.notes [role="alert"] { margin-bottom: 12px; }
+.notes [role="alert"], .notes [role="status"] { margin-bottom: 12px; }
 .examples-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .example { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--blush-line); }
 .example > div { flex: 1 1 auto; min-width: 0; }
@@ -182,6 +182,9 @@ a { color: var(--ink); }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .setting-name { display: block; font-size: 18px; font-weight: 600; }
 .account-email { display: block; overflow-wrap: anywhere; }
+.setting .btn { flex: none; }
+.file-notice { margin-top: 12px; padding: 14px 16px; border-radius: 8px; background: var(--blush); }
+.file-notice .buttons { margin-top: 12px; }
 .nowrap { white-space: nowrap; }
 .setting-note, .settings-foot { font-size: 15px; color: var(--muted); }
 .setting input { flex: none; position: relative; width: 56px; height: 32px; margin: 0; appearance: none; border: 2px solid var(--muted); border-radius: 16px; background: #fff; cursor: pointer; }

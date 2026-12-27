@@ -1,11 +1,11 @@
 import { AppError } from "@/core/errors";
-import { parseNotes } from "@/core/words/validate";
+import { editWord } from "@/core/words/edit";
 import { readJson, uuid } from "@/server/http";
 import { signedIn } from "@/server/services";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** 단어를 감추거나 다시 보이게 하고, 발음과 메모를 고친다. */
+/** 단어를 감추거나 다시 보이게 하고, 내용을 고친다. 고쳤으면 고친 단어를 돌려준다. */
 export const PATCH = (req: Request, { params }: Context) =>
   signedIn(async ({ repo }) => {
     const body = await readJson(req);
@@ -13,10 +13,9 @@ export const PATCH = (req: Request, { params }: Context) =>
     if ("hidden" in body) {
       if (typeof body.hidden !== "boolean") throw new AppError("invalid_input");
       await repo.setHidden(id, body.hidden);
-    } else {
-      await repo.setNotes(id, parseNotes(body));
+      return new Response(null, { status: 204 });
     }
-    return new Response(null, { status: 204 });
+    return Response.json(await editWord(id, body, repo));
   });
 
 export const DELETE = (_req: Request, { params }: Context) =>

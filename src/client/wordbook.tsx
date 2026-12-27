@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { kanaToHangul, pronunciationOf } from "@/core/pronunciation-ko";
-import type { Word } from "@/core/types";
+import type { Word, WordEdit } from "@/core/types";
+import { toHiragana } from "@/core/text";
 import { searchWords } from "@/core/words/search";
-import { MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
+import { MAX_MEANING, MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
 import { useGuest } from "./account";
 import { messageOf } from "./api";
 import { GuestSearch } from "./guest-search";
@@ -232,21 +233,34 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
   );
 }
 
-/** 메모를 보여 주고, 한글 발음과 메모를 고친다. */
+const autoHangul = (w: { term: string; reading: string }) => kanaToHangul(toHiragana(w.reading.trim()), w.term.trim());
+
+type Draft = Omit<WordEdit, "pronunciationKo"> & {
+  /** 손대지 않았으면 null. 그동안은 읽기를 따라 바뀌는 자동 발음을 보여 준다. */
+  pronunciation: string | null;
+};
+const FIELDS = [
+  ["term", "일본어", "ja"],
+  ["reading", "읽기", "ja"],
+  ["meaningKo", "뜻", "ko"],
+] as const;
+
+/** 메모를 보여 주고, 단어의 내용을 고친다. */
 function Notes({ word }: { word: Word }) {
-  const { setNotes, makeMemo, memoing } = useWords();
-  const [draft, setDraft] = useState<{ pronunciation: string; memo: string } | null>(null);
+  const { edit, makeMemo, memoing, making } = useWords();
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const auto = kanaToHangul(word.reading, word.term);
 
-  const save = async (d: { pronunciation: string; memo: string }) => {
+  const save = async ({ pronunciation, ...d }: Draft) => {
+    // 만드는 중인 예문이 바꾼 단어에 붙지 않게 한다.
+    if (d.term.trim() !== word.term && making.has(word.id)) return setMessage("예문을 만드는 중입니다. 끝난 뒤에 일본어를 바꿔 주세요.");
     setBusy(true);
     setMessage("");
     try {
-      const pronunciation = d.pronunciation.trim();
+      const typed = pronunciation?.trim() ?? "";
       // 자동 발음과 같으면 따로 저장하지 않는다.
-      await setNotes(word.id, { pronunciationKo: pronunciation === auto ? "" : pronunciation, memo: d.memo.trim() });
+      await edit(word.id, { ...d, pronunciationKo: typed === autoHangul(d) ? "" : typed });
       setDraft(null);
     } catch (e) {
       setMessage(messageOf(e));
@@ -271,16 +285,31 @@ function Notes({ word }: { word: Word }) {
           if (!busy) void save(draft);
         }}
       >
+        {FIELDS.map(([key, label, lang]) => (
+          <div key={key}>
+            <label htmlFor={`n-${key}`}>{label}</label>
+            <input id={`n-${key}`} lang={lang} autoComplete="off" maxLength={key === "meaningKo" ? MAX_MEANING : MAX_QUERY} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+          </div>
+        ))}
         <label htmlFor="n-pronunciation">한글 발음</label>
-        <input id="n-pronunciation" autoComplete="off" maxLength={MAX_QUERY} placeholder={auto} value={draft.pronunciation} onChange={(e) => setDraft({ ...draft, pronunciation: e.target.value })} />
+        <input id="n-pronunciation" autoComplete="off" maxLength={MAX_QUERY} placeholder={autoHangul(draft)} value={draft.pronunciation ?? autoHangul(draft)} onChange={(e) => setDraft({ ...draft, pronunciation: e.target.value })} />
         <label htmlFor="n-memo">메모</label>
         <textarea id="n-memo" rows={3} maxLength={MAX_MEMO} value={draft.memo} onChange={(e) => setDraft({ ...draft, memo: e.target.value })} />
+        {draft.term.trim() !== word.term && word.examples.length > 0 && <p role="status">저장하면 지금 예문과 따라 읽기 기록을 지우고, 예문을 새로 만듭니다.</p>}
         {message && <p role="alert">{message}</p>}
         <div className="buttons">
           <button type="submit" className="btn pill accent" disabled={busy}>
             저장
           </button>
-          <button type="button" className="btn pill outline" disabled={busy} onClick={() => setDraft(null)}>
+          <button
+            type="button"
+            className="btn pill outline"
+            disabled={busy}
+            onClick={() => {
+              setMessage("");
+              setDraft(null);
+            }}
+          >
             취소
           </button>
         </div>
@@ -304,10 +333,10 @@ function Notes({ word }: { word: Word }) {
           className="link"
           onClick={() => {
             setMessage("");
-            setDraft({ pronunciation: pronunciationOf(word), memo: word.memo });
+            setDraft({ term: word.term, reading: word.reading, meaningKo: word.meaningKo, pronunciation: word.pronunciationKo || null, memo: word.memo });
           }}
         >
-          발음·메모 고치기
+          단어 고치기
         </button>
       </div>
     </div>

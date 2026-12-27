@@ -36,9 +36,21 @@ export function memoryRepository(): Repository {
       const w = words.get(id);
       if (w) w.hidden = hidden;
     },
-    setNotes: async (id, notes) => {
+    editWord: async (id, edit, dropExamples) => {
       const w = words.get(id);
-      if (w) Object.assign(w, notes);
+      if (!w) return;
+      if ([...words.values()].some((x) => x !== w && x.term === edit.term && x.reading === edit.reading)) throw new AppError("duplicate");
+      Object.assign(w, edit, dropExamples ? { examples: [], examplesStatus: "pending" } : {});
+    },
+    importWords: async (list) => {
+      let added = 0;
+      for (const { examples, hidden, pronunciationKo, memo, createdAt, ...w } of list) {
+        if ([...words.values()].some((x) => x.term === w.term && x.reading === w.reading)) continue;
+        const word = Object.assign(add(w), { hidden, pronunciationKo, memo, createdAt });
+        if (examples.length) attach(word, examples);
+        added++;
+      }
+      return added;
     },
     fillMemo: async (id, memo) => {
       const w = words.get(id);
