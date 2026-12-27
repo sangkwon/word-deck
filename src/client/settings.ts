@@ -1,24 +1,23 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { applyTheme, isTheme, SETTINGS_KEY, type Theme } from "@/core/theme";
 
 /** 기기마다 따로 기억하는 설정. 새 설정은 여기에 기본값을 더하고 설정 화면에 줄을 하나 추가한다. */
-const DEFAULTS = { showHangul: true };
+const DEFAULTS = { showHangul: true, theme: "system" as Theme };
 export type Settings = typeof DEFAULTS;
 
-const KEY = "word-deck:settings";
+const KEY = SETTINGS_KEY;
 const listeners = new Set<() => void>();
 let current: Settings | null = null;
 
 function read(): Settings {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    const out = { ...DEFAULTS };
-    for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
-      const value = (saved as Partial<Settings> | null)?.[key];
-      if (typeof value === typeof DEFAULTS[key]) out[key] = value as Settings[typeof key];
-    }
-    return out;
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Record<keyof Settings, unknown>> | null;
+    return {
+      showHangul: typeof saved?.showHangul === "boolean" ? saved.showHangul : DEFAULTS.showHangul,
+      theme: isTheme(saved?.theme) ? saved.theme : DEFAULTS.theme,
+    };
   } catch {
     return DEFAULTS;
   }
@@ -46,7 +45,14 @@ export function saveSettings(change: Partial<Settings>) {
   } catch {
     // 저장소가 막힌 브라우저에서는 창을 닫을 때까지만 유지된다.
   }
+  applyTheme(current.theme);
   listeners.forEach((l) => l());
+}
+
+/** 어느 화면에 있든 다른 탭에서 바꾼 테마를 따라간다. 처음 테마는 화면을 그리기 전에 THEME_SCRIPT가 넣는다. */
+export function ThemeSync() {
+  useEffect(() => subscribe(() => applyTheme((current ??= read()).theme)), []);
+  return null;
 }
 
 export const useSettings = (): Settings =>

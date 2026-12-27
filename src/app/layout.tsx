@@ -2,8 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_KR, Klee_One } from "next/font/google";
 import type { ReactNode } from "react";
 import { AccountProvider, LoginNotice } from "@/client/account";
+import { ThemeSync } from "@/client/settings";
 import { Header } from "@/client/ui";
 import { WordsProvider } from "@/client/words-context";
+import { THEME_COLOR, THEME_SCRIPT } from "@/core/theme";
 import { deployVersion } from "@/core/version";
 import "./globals.css";
 
@@ -18,12 +20,20 @@ export const metadata: Metadata = {
 };
 
 // 설치해서 열면 화면 끝까지 쓴다. 노치와 홈 막대 자리는 globals.css에서 비운다.
-export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
+  viewportFit: "cover",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko" className={`${sans.variable} ${klee.variable}`}>
+    <html lang="ko" className={`${sans.variable} ${klee.variable}`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <ThemeSync />
         <AccountProvider>
           <Header version={deployVersion(process.env)} />
           <LoginNotice />

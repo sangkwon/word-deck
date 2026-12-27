@@ -1,58 +1,36 @@
 :root {
-  color-scheme: light only;
-  --ink: #2d2021;
-  --muted: #6e5a58;
-  --line: #e8dcd9;
-  --blush: #fae2dc;
-  --blush-line: #ddb3ab;
-  --accent: #98454a;
-  --right: #0b6b57;
-  --bg: #fff;
-  --raised: #fff;
-  --on-ink: #fff;
-  --on-accent: #fff;
-  --on-right: #fff;
-  --field-line: #8f7a77;
-  --placeholder: #857270;
-  --hit-note: #604a48;
-  --row-hover: #fbf6f5;
-  --row-on: #fdf0ed;
-  --deck-back: #e3b3aa;
-  --deck-mid: #f0ccc4;
-  --option-line: #d9c8c4;
-  --retry: #d5e4f1;
-  --retry-ink: #1f4f7c;
+  /* 색은 light-dark(라이트, 다크). 어느 쪽을 쓸지는 color-scheme이 정한다. */
+  color-scheme: light dark;
+  --ink: light-dark(#2d2021, #f3e6e2);
+  --muted: light-dark(#6e5a58, #b9a5a1);
+  --line: light-dark(#e8dcd9, #3a2e2c);
+  --blush: light-dark(#fae2dc, #2f2422);
+  --blush-line: light-dark(#ddb3ab, #5e4744);
+  --accent: light-dark(#98454a, #f0a9a0);
+  --right: light-dark(#0b6b57, #7cc9b0);
+  --bg: light-dark(#fff, #1c1615);
+  --raised: light-dark(#fff, #463431);
+  --on-ink: light-dark(#fff, #1c1615);
+  --on-accent: light-dark(#fff, #2d1718);
+  --on-right: light-dark(#fff, #0c241d);
+  --field-line: light-dark(#8f7a77, #9a8380);
+  --placeholder: light-dark(#857270, #a89390);
+  --hit-note: light-dark(#604a48, #cdb7b2);
+  --row-hover: light-dark(#fbf6f5, #251d1b);
+  --row-on: light-dark(#fdf0ed, #332725);
+  --deck-back: light-dark(#e3b3aa, #7d5450);
+  --deck-mid: light-dark(#f0ccc4, #5f423e);
+  --option-line: light-dark(#d9c8c4, #5f4b48);
+  --retry: light-dark(#d5e4f1, #24405a);
+  --retry-ink: light-dark(#1f4f7c, #b9d8f5);
   --ja: var(--font-klee), var(--font-sans), serif;
   /* 설치해서 열었을 때 노치와 홈 막대가 가리는 폭. 일반 브라우저에서는 대개 0. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --ink: #f3e6e2;
-  --muted: #b9a5a1;
-  --line: #3a2e2c;
-  --blush: #2f2422;
-  --blush-line: #5e4744;
-  --accent: #f0a9a0;
-  --right: #7cc9b0;
-  --bg: #1c1615;
-  --raised: #463431;
-  --on-ink: #1c1615;
-  --on-accent: #2d1718;
-  --on-right: #0c241d;
-  --field-line: #9a8380;
-  --placeholder: #a89390;
-  --hit-note: #cdb7b2;
-  --row-hover: #251d1b;
-  --row-on: #332725;
-  --deck-back: #7d5450;
-  --deck-mid: #5f423e;
-  --option-line: #5f4b48;
-  --retry: #24405a;
-  --retry-ink: #b9d8f5;
-}
+/* 설정에서 고른 테마. 고르지 않으면 기기 설정을 따른다. only가 없으면 Safari가 라이트를 어둡게 바꿀 수 있다. */
+:root[data-theme="light"] { color-scheme: light only; }
+:root[data-theme="dark"] { color-scheme: dark only; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -226,6 +204,7 @@ a { color: var(--ink); }
 .account-email { display: block; overflow-wrap: anywhere; }
 .nowrap { white-space: nowrap; }
 .setting-note, .settings-foot { font-size: 15px; color: var(--muted); }
+.theme-setting { flex-wrap: wrap; cursor: default; }
 .setting input { flex: none; position: relative; width: 56px; height: 32px; margin: 0; appearance: none; border: 2px solid var(--muted); border-radius: 16px; background: var(--bg); cursor: pointer; }
 .setting input::before { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform 0.15s; }
 .setting input:checked { border-color: var(--accent); background: var(--accent); }
