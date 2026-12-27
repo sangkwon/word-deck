@@ -84,7 +84,16 @@ a { color: var(--ink); }
 /* 단어장 */
 .list-pane { display: flex; flex-direction: column; gap: 24px; padding: 32px 32px calc(32px + var(--safe-bottom)); }
 .add { display: flex; flex-direction: column; gap: 12px; }
-.add > form > label { display: block; margin-bottom: 8px; font-weight: 600; }
+.add-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-weight: 600; }
+.toggle { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 22px; background: #fff; font-size: 15px; font-weight: 600; }
+.toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--blush); color: var(--accent); }
+.kana-pad { display: grid; gap: 4px; padding: 8px; border-radius: 10px; background: var(--blush); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.kana-keys { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.kana-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr); gap: 4px; }
+.kana-pad button { min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 6px; background: #fff; font-weight: 500; }
+.kana-pad button:active { background: var(--blush-line); }
+.kana-keys button { font-size: 20px; }
+.kana-tools button { font-size: 14px; }
 .add-line { display: flex; gap: 8px; }
 .add-line input { flex: 1 1 auto; min-width: 0; height: 56px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; font-size: 20px; appearance: none; }
 .add-line input::placeholder { color: #857270; }
