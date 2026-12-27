@@ -13,18 +13,28 @@ WORD_DECK_DEMO=1 npm run dev   # 키 없이 예시 데이터로
 
 DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 순서대로 한 번씩 실행해 만듭니다. `supabase/tests/`는 CI용이므로 실행하지 않습니다.
 
+### Google 로그인
+
+`SUPABASE_PUBLISHABLE_KEY`를 넣으면 로그인 버튼이 나옵니다.
+
+1. [Google Cloud](https://console.cloud.google.com/auth/clients)에서 웹 애플리케이션 클라이언트를 만들고, 승인된 리디렉션 URI에 `https://<Supabase 프로젝트>.supabase.co/auth/v1/callback`을 넣습니다.
+2. Supabase의 Authentication > Sign In / Providers에서 Google을 켜고 클라이언트 ID와 보안 비밀을 넣습니다.
+3. Authentication > URL Configuration에서 Site URL에 배포 주소를, Redirect URLs에 `<배포 주소>/auth/callback`을 넣습니다.
+
 ## 개인정보
 
-광고, 방문자 분석, 추적 코드를 넣지 않았고, 앱이 만드는 쿠키도 없습니다. 이름이나 이메일도 받지 않습니다.
+광고, 방문자 분석, 추적 코드를 넣지 않았습니다. 쿠키는 Google로 로그인할 때만 만들고, 로그인을 유지하는 데만 씁니다.
 
-**로그인이 없습니다.** 배포 주소를 아는 사람은 누구나 단어장을 보고, 고치고, 지울 수 있습니다. 검색 엔진에는 수집하지 말라고 표시해 두었습니다. 단어, 뜻, 검색칸에 개인정보를 적지 마세요.
+**로그인해도 아직 단어장이 잠기지 않습니다.** 배포 주소를 아는 사람은 누구나 단어장을 보고, 고치고, 지울 수 있습니다. 검색 엔진에는 수집하지 말라고 표시해 두었습니다. 단어, 뜻, 검색칸에 개인정보를 적지 마세요.
 
 ### 저장하는 것
 
 | 위치 | 내용 |
 | --- | --- |
 | Supabase | 단어, 예문과 예문 음성, 퀴즈 기록, 따라 읽기 결과(들린 소리 포함), 사전 검색어와 결과, 날짜별 외부 API 호출 수 |
-| 브라우저(localStorage) | 가나 글자판을 켰는지 여부 |
+| Supabase(로그인한 경우) | Google 계정의 이메일, 이름, 프로필 사진 주소, 로그인 시각과 IP 주소, 브라우저 종류. 비밀번호는 받지 않습니다 |
+| 브라우저(쿠키) | 로그인 정보. 로그아웃하면 지웁니다 |
+| 브라우저(localStorage) | 가나 글자판을 켰는지 여부, 단어 표시 설정 |
 
 따라 읽기 녹음 파일은 저장하지 않습니다. 단어를 지우면 그 단어의 예문, 음성, 퀴즈와 따라 읽기 기록도 지워지지만, 사전 검색어와 결과는 남습니다.
 

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_KR, Klee_One } from "next/font/google";
 import type { ReactNode } from "react";
+import { AccountProvider, LoginNotice } from "@/client/account";
 import { Header } from "@/client/ui";
 import { WordsProvider } from "@/client/words-context";
 import { deployVersion } from "@/core/version";
@@ -23,8 +24,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko" className={`${sans.variable} ${klee.variable}`}>
       <body>
-        <Header version={deployVersion(process.env)} />
-        <WordsProvider>{children}</WordsProvider>
+        <AccountProvider>
+          <Header version={deployVersion(process.env)} />
+          <LoginNotice />
+          <WordsProvider>{children}</WordsProvider>
+        </AccountProvider>
       </body>
     </html>
   );

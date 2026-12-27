@@ -1,6 +1,6 @@
 import type { AppErrorCode } from "@/core/errors";
 import type { AssessResult, CachedLookup } from "@/core/ports";
-import type { Candidate, Example, QuizAttempt, Word, WordNotes, WordSource } from "@/core/types";
+import type { AccountStatus, Candidate, Example, QuizAttempt, Word, WordNotes, WordSource } from "@/core/types";
 
 const MESSAGES: Record<AppErrorCode, string> = {
   invalid_input: "입력한 내용을 확인해 주세요.",
@@ -40,6 +40,8 @@ const post = (path: string, body?: unknown) =>
   send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
+  account: async (): Promise<AccountStatus> => (await send("account")).json(),
+  signOut: async () => void (await send("account", { method: "DELETE" })),
   words: async (): Promise<Word[]> => (await send("words")).json(),
   lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
   addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
