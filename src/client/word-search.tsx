@@ -18,9 +18,11 @@ function blankDraft(query: string): Draft {
   return { term: ko ? "" : q, reading: isKana(q) ? q : "", meaningKo: ko ? q : "", pos: "other", source: "manual" };
 }
 
-export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) => void }) {
+type Props = { words: Word[]; query: string; onQuery: (q: string) => void; onAdded: (w: Word) => void };
+
+/** 찾는 칸 하나. 치는 동안에는 단어장 목록이 걸러지고, 제출하면 사전에서 찾아 바로 추가할 수 있다. */
+export function WordSearch({ words, query, onQuery, onAdded }: Props) {
   const { add } = useWords();
-  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState("");
   const [found, setFound] = useState<CachedLookup | null>(null);
@@ -43,7 +45,7 @@ export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) 
     setBusy(true);
     try {
       const word = await add(d);
-      setQuery("");
+      onQuery("");
       reset(`추가했습니다: ${word.term}, ${word.meaningKo}`);
       onAdded(word);
       input.current?.focus();
@@ -53,13 +55,13 @@ export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) 
     }
   };
 
-  const search = async (e: FormEvent) => {
+  const lookup = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || !query.trim()) return;
     // 후보가 하나면 Enter를 한 번 더 눌러 바로 추가한다.
     if (found?.candidates.length === 1 && !draft && !has(found.candidates[0])) return save({ ...found.candidates[0], source: found.source });
 
-    reset("찾는 중입니다.");
+    reset("사전에서 찾는 중입니다.");
     const mine = request.current;
     setBusy(true);
     try {
@@ -87,12 +89,13 @@ export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) 
 
   return (
     <div className="add">
-      <form onSubmit={search}>
-        <label htmlFor="f-word">단어 추가</label>
+      <form onSubmit={lookup}>
+        <label htmlFor="f-word">단어 찾기</label>
         <div className="add-line">
           <input
             ref={input}
             id="f-word"
+            type="search"
             autoComplete="off"
             autoCapitalize="off"
             enterKeyHint="search"
@@ -101,21 +104,21 @@ export function AddWord({ words, onAdded }: { words: Word[]; onAdded: (w: Word) 
             aria-describedby="f-hint"
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
+              onQuery(e.target.value);
               reset("");
             }}
           />
           <button type="submit" className="btn dark" disabled={busy}>
-            찾기
+            사전 검색
           </button>
         </div>
         <div id="f-hint" className="hint" aria-live="polite">
-          {hint || "한국어나 일본어로 입력하세요."}
+          {hint || "내 단어는 바로 보이고, 새 단어는 사전에서 찾아 추가합니다."}
         </div>
       </form>
 
       {found && found.candidates.length > 0 && !draft && (
-        <ul className="hits" aria-label="찾은 단어">
+        <ul className="hits" aria-label="사전에서 찾은 단어">
           {found.candidates.map((c) => (
             <li key={`${c.term} ${c.reading}`}>
               <div className="hit-word">
