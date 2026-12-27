@@ -1,0 +1,25 @@
+"use client";
+
+import { saveSettings, useSettings } from "@/client/settings";
+
+export default function Page() {
+  const settings = useSettings();
+  return (
+    <main className="pane settings">
+      <h1>설정</h1>
+      <section aria-labelledby="s-words">
+        <h2 id="s-words">단어 표시</h2>
+        <label className="setting">
+          <span>
+            <span className="setting-name">한글 발음 보기</span>
+            <span className="setting-note">
+              읽기 옆에 한글 발음을 함께 보여 줍니다. <span className="nowrap">예: <span lang="ja">さんぽ</span> 산포</span>
+            </span>
+          </span>
+          <input type="checkbox" role="switch" checked={settings.showHangul} onChange={(e) => saveSettings({ showHangul: e.target.checked })} />
+        </label>
+      </section>
+      <p className="settings-foot">설정은 이 기기에만 저장됩니다.</p>
+    </main>
+  );
+}

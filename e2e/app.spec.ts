@@ -48,6 +48,32 @@ test("한글 발음을 보여 주고, 메모를 자동으로 채우고, 둘 다 
   await expect(detail.getByText("아직 메모가 없습니다.")).toBeVisible();
 });
 
+test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고, 기억된다", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "散歩 さんぽ 산포 산책" })).toBeVisible();
+  await page.getByRole("link", { name: "설정" }).click();
+  await expect(page.getByRole("heading", { name: "설정" })).toBeVisible();
+  const toggle = page.getByRole("switch", { name: "한글 발음 보기" });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+
+  await page.getByRole("link", { name: "단어장" }).click();
+  await page.getByLabel("단어 찾기").fill("산책");
+  await page.getByRole("button", { name: "사전 검색" }).click();
+  await expect(page.getByRole("list", { name: "사전에서 찾은 단어" })).toBeVisible();
+  await expect(page.getByText("산포")).toHaveCount(0);
+  await page.getByRole("button", { name: "散歩 さんぽ 산책" }).click();
+  await expect(page.locator(".detail-reading")).toHaveText("さんぽ");
+
+  await page.getByRole("link", { name: "설정" }).click();
+  await toggle.click();
+  await page.getByRole("link", { name: "단어장" }).click();
+  await expect(page.getByRole("button", { name: "散歩 さんぽ 산포 산책" })).toBeVisible();
+});
+
 test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("단어 찾기").fill("배");
@@ -329,7 +355,7 @@ test("따라 읽기: 듣고, 녹음하고, 다시 읽을 부분을 본다", asyn
 test("가로로 넘치지 않는다", async ({ page }) => {
   for (const width of [320, 390, 761, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/quiz", "/blank", "/speak"]) {
+    for (const path of ["/", "/quiz", "/blank", "/speak", "/settings"]) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -356,7 +382,7 @@ test("노치와 홈 막대가 버튼을 가리지 않는다", async ({ page, con
   test.skip(!isPhone());
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34 } });
-  for (const path of ["/", "/quiz", "/blank", "/speak"]) {
+  for (const path of ["/", "/quiz", "/blank", "/speak", "/settings"]) {
     await page.goto(path);
     await expect(page.locator("main h1")).toBeVisible();
     expect((await page.locator(".brand").boundingBox())!.y, path).toBeGreaterThanOrEqual(59);

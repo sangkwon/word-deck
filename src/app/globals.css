@@ -71,6 +71,8 @@ a { color: var(--ink); }
 .brand { font-size: 20px; font-weight: 700; }
 .version { font-size: 12px; font-weight: 400; color: var(--muted); }
 .header nav { display: flex; gap: 0 24px; }
+.header nav { margin-left: auto; }
+.header .settings-link { gap: 6px; }
 .header a { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
 .header a:hover { color: var(--accent); }
 .header a[aria-current] { font-weight: 700; color: var(--accent); }
@@ -164,6 +166,19 @@ a { color: var(--ink); }
 .manage { margin-top: 20px; }
 .manage p + .buttons, .manage [role="alert"] { margin-top: 12px; }
 
+/* 설정 */
+.settings { width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.settings h1 { margin: 0; font-size: 28px; line-height: 1.3; }
+.settings h2 { margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--ink); font-size: 16px; font-weight: 600; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.setting-name { display: block; font-size: 18px; font-weight: 600; }
+.nowrap { white-space: nowrap; }
+.setting-note, .settings-foot { font-size: 15px; color: var(--muted); }
+.setting input { flex: none; position: relative; width: 56px; height: 32px; margin: 0; appearance: none; border: 2px solid var(--muted); border-radius: 16px; background: #fff; cursor: pointer; }
+.setting input::before { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform 0.15s; }
+.setting input:checked { border-color: var(--accent); background: var(--accent); }
+.setting input:checked::before { background: #fff; transform: translateX(24px); }
+
 /* 퀴즈 */
 .card-pane { min-height: 340px; display: grid; place-items: center; background: var(--blush); }
 .cards { position: relative; width: 100%; max-width: 480px; }
@@ -224,7 +239,7 @@ rt { font-family: var(--font-sans), sans-serif; font-size: max(14px, 0.34em); fo
 
 @media (max-width: 760px) {
   .header, .pane { padding-left: 16px; padding-right: 16px; }
-  .header nav { width: 100%; justify-content: space-between; gap: 0 8px; }
+  .header nav { order: 1; width: 100%; justify-content: space-between; gap: 0 8px; }
   .pane { padding-top: 24px; padding-bottom: calc(24px + var(--safe-bottom)); }
   /* 아래에 다른 칸이 이어지는 칸은 홈 막대에 닿지 않는다. */
   .card-pane, .sentence-pane { padding-bottom: 24px; }

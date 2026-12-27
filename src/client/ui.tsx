@@ -39,7 +39,21 @@ export function Header({ version }: { version: string | null }) {
           </Link>
         ))}
       </nav>
+      <Link href="/settings" className="settings-link" aria-current={path === "/settings" ? "page" : undefined}>
+        <SettingsIcon />
+        설정
+      </Link>
     </header>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="3" />
+      <circle cx="8" cy="17" r="3" />
+    </svg>
   );
 }
 

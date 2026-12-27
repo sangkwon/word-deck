@@ -6,6 +6,7 @@ import type { Word } from "@/core/types";
 import { searchWords } from "@/core/words/search";
 import { MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
 import { messageOf } from "./api";
+import { useSettings } from "./settings";
 import { playExample, speak } from "./sound";
 import { BackIcon, HOME_EVENT, SpeakerIcon } from "./ui";
 import { WordSearch } from "./word-search";
@@ -20,6 +21,7 @@ export function Wordbook({ words }: { words: Word[] }) {
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
   const { setHidden } = useWords();
+  const { showHangul } = useSettings();
   const [query, setQuery] = useState("");
   // 바꾸면 찾는 칸이 처음 상태로 돌아간다.
   const [visit, setVisit] = useState(0);
@@ -146,7 +148,7 @@ export function Wordbook({ words }: { words: Word[] }) {
                       {w.term}
                     </span>
                     <span className="reading">
-                      <span lang="ja">{w.reading}</span> <span>{pronunciationOf(w)}</span>
+                      <span lang="ja">{w.reading}</span> {showHangul && <span>{pronunciationOf(w)}</span>}
                     </span>
                     <span className="meaning">{w.meaningKo}</span>
                     <time dateTime={w.createdAt} title="추가한 날짜">
@@ -177,6 +179,7 @@ function addedOn(iso: string) {
 }
 
 function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onLeave: (text: string, undo?: string) => void }) {
+  const { showHangul } = useSettings();
   return (
     <>
       <div>
@@ -186,7 +189,7 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
         </button>
         <div className="detail-reading">
           <span lang="ja">{word.reading}</span>
-          <span className="detail-hangul">{pronunciationOf(word)}</span>
+          {showHangul && <span className="detail-hangul">{pronunciationOf(word)}</span>}
         </div>
         <div lang="ja" className="detail-term" style={{ "--chars": [...word.term].length } as React.CSSProperties}>
           {word.term}
