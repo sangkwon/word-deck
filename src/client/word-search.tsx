@@ -21,20 +21,20 @@ function blankDraft(query: string): Draft {
   return { term: ko ? "" : q, reading: isKana(q) ? q : "", meaningKo: ko ? q : "", pos: "other", source: "manual" };
 }
 
-const KANA_KEY = "word-deck:kana-input";
+const PAD_KEY = "word-deck:kana-input";
 
 /** 저장소가 막힌 브라우저에서는 기억하지 않을 뿐, 그대로 쓸 수 있다. */
-const kanaSetting = {
+const padSetting = {
   load() {
     try {
-      return localStorage.getItem(KANA_KEY) === "on";
+      return localStorage.getItem(PAD_KEY) === "on";
     } catch {
       return false;
     }
   },
   save(on: boolean) {
     try {
-      localStorage.setItem(KANA_KEY, on ? "on" : "off");
+      localStorage.setItem(PAD_KEY, on ? "on" : "off");
     } catch {}
   },
 };
@@ -46,7 +46,7 @@ type Props = { words: Word[]; onQuery: (q: string) => void; onAdded: (w: Word) =
 export function WordSearch({ words, onQuery, onAdded }: Props) {
   const { add } = useWords();
   const [query, setQuery] = useState("");
-  const [kana, setKana] = useState(kanaSetting.load);
+  const [pad, setPad] = useState(padSetting.load);
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState("");
   const [found, setFound] = useState<CachedLookup | null>(null);
@@ -72,9 +72,9 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     setHint(message);
   };
 
-  const change = (text: string, kanaOn = kana) => {
+  const change = (text: string) => {
     setQuery(text);
-    onQuery(kanaOn ? settledKana(text) : text);
+    onQuery(settledKana(text));
     reset("");
   };
   /** 커서 앞의 글만 고친다. 커서가 없으면 글 끝에서 고친다. */
@@ -89,11 +89,12 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     caret.current = before.length;
     change(text);
   };
-  const toggleKana = () => {
-    const on = !kana;
-    setKana(on);
-    kanaSetting.save(on);
-    change(on ? romajiToKana(query) : query, on);
+  const togglePad = () => {
+    const on = !pad;
+    setPad(on);
+    padSetting.save(on);
+    // 글자판은 사전 결과가 있으면 비켜나므로, 새로 열 때는 결과를 치운다.
+    if (on) reset("");
     // 손으로 누르는 기기에서는 글자판을 가리지 않게 기기 자판을 내린다.
     if (on && matchMedia("(pointer: coarse)").matches) input.current?.blur();
     else input.current?.focus();
@@ -119,10 +120,9 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     // 후보가 하나면 Enter를 한 번 더 눌러 바로 추가한다.
     if (found?.candidates.length === 1 && !draft && !has(found.candidates[0])) return save({ ...found.candidates[0], source: found.source });
 
-    const asked = kana ? finishKana(query) : query;
+    const asked = finishKana(query);
     if (asked !== query) change(asked);
-    if (detectInputLang(normalizeInput(asked)) === "unknown")
-      return reset(kana ? "한국어나 일본어로 입력해 주세요." : "한국어나 일본어로 입력해 주세요. 로마자로 치려면 위의 ‘일본어 입력’을 켜세요.");
+    if (detectInputLang(normalizeInput(asked)) === "unknown") return reset("한국어나 일본어로 입력해 주세요. 일본어는 로마자로 쳐도 됩니다.");
     reset("사전에서 찾는 중입니다. 몇 초 걸릴 수 있어요.");
     const mine = request.current;
     setBusy(true);
@@ -154,11 +154,11 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
       <form onSubmit={lookup}>
         <div className="add-head">
           <label htmlFor="f-word">단어 찾기</label>
-          <button type="button" className="toggle" aria-pressed={kana} onClick={toggleKana}>
+          <button type="button" className="toggle" aria-pressed={pad} onClick={togglePad}>
             <span aria-hidden="true" lang="ja">
               あ
             </span>
-            일본어 입력
+            가나 글자판
           </button>
         </div>
         <div className="add-line">
@@ -172,12 +172,11 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
             spellCheck={false}
             enterKeyHint="search"
             maxLength={MAX_QUERY}
-            placeholder={kana ? "shio → しお" : "소금, 塩, しお"}
+            placeholder="소금, 塩, shio"
             aria-describedby="f-hint"
             value={query}
             onChange={(e) => {
               const text = e.target.value;
-              if (!kana) return change(text);
               const at = e.target.selectionStart ?? text.length;
               const before = romajiToKana(text.slice(0, at));
               caret.current = before.length;
@@ -190,11 +189,11 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           </button>
         </div>
         <div id="f-hint" className="hint" aria-live="polite">
-          {hint || (query.trim() ? "내 단어에 없으면 ‘사전 검색’을 눌러 찾으세요." : kana ? "로마자를 치면 가나로 바뀝니다. 한국어도 됩니다." : "내 단어는 바로 보이고, 새 단어는 사전에서 찾아 추가합니다.")}
+          {hint || (query.trim() ? "내 단어에 없으면 ‘사전 검색’을 눌러 찾으세요." : "한국어나 일본어로 찾으세요. 로마자는 가나로 바뀝니다.")}
         </div>
       </form>
 
-      {kana && !found && !draft && (
+      {pad && !found && !draft && (
         <KanaPad
           onKana={(c) => edit((s) => finishKana(s) + c)}
           onMark={(mark) => edit((s) => markLastKana(s, mark))}
