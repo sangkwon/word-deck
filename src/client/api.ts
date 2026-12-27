@@ -1,6 +1,6 @@
 import type { AppErrorCode } from "@/core/errors";
 import type { AssessResult, CachedLookup } from "@/core/ports";
-import type { Candidate, Example, QuizAttempt, Word, WordSource } from "@/core/types";
+import type { Candidate, Example, QuizAttempt, Word, WordNotes, WordSource } from "@/core/types";
 
 const MESSAGES: Record<AppErrorCode, string> = {
   invalid_input: "입력한 내용을 확인해 주세요.",
@@ -35,6 +35,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   const code = body?.code && body.code in MESSAGES ? body.code : "unavailable";
   throw new ApiFailure(code, body?.message ?? MESSAGES[code]);
 }
+const patch = (path: string, body: unknown) => send(path, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const post = (path: string, body?: unknown) =>
   send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -43,8 +44,9 @@ export const api = {
   lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
   addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
   deleteWord: async (id: string) => void (await send(`words/${id}`, { method: "DELETE" })),
-  setHidden: async (id: string, hidden: boolean) =>
-    void (await send(`words/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hidden }) })),
+  setHidden: async (id: string, hidden: boolean) => void (await patch(`words/${id}`, { hidden })),
+  setNotes: async (id: string, notes: WordNotes) => void (await patch(`words/${id}`, notes)),
+  makeMemo: async (id: string): Promise<string> => (await (await post(`words/${id}/memo`)).json()).memo,
   makeExamples: async (wordId: string): Promise<Example[]> => (await post(`words/${wordId}/examples`)).json(),
   exampleAudio: async (id: string): Promise<Blob> => (await post(`examples/${id}/audio`)).blob(),
   assess: async (id: string, wav: Uint8Array<ArrayBuffer>): Promise<AssessResult> =>

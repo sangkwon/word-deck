@@ -3,7 +3,7 @@ import { STUDY_LANG } from "@/core/lang";
 import type { CachedLookup, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
 import { encodeWav } from "@/core/reading/wav";
 import type { Example, NewExample, NewWord, Word } from "@/core/types";
-import { demoDictionary, seedWords } from "./data";
+import { demoDictionary, demoMemos, seedWords } from "./data";
 
 /** 키 없이 화면을 돌려 보기 위한 메모리 저장소. 서버를 끄면 사라진다. */
 export function memoryRepository(): Repository {
@@ -14,7 +14,7 @@ export function memoryRepository(): Repository {
 
   const add = (w: NewWord): Word => {
     if ([...words.values()].some((x) => x.term === w.term && x.reading === w.reading)) throw new AppError("duplicate");
-    const word: Word = { ...w, id: crypto.randomUUID(), lang: STUDY_LANG, examplesStatus: "pending", hidden: false, createdAt: new Date(clock++).toISOString(), examples: [] };
+    const word: Word = { ...w, id: crypto.randomUUID(), lang: STUDY_LANG, examplesStatus: "pending", hidden: false, pronunciationKo: "", memo: "", createdAt: new Date(clock++).toISOString(), examples: [] };
     words.set(word.id, word);
     return word;
   };
@@ -35,6 +35,15 @@ export function memoryRepository(): Repository {
     setHidden: async (id, hidden) => {
       const w = words.get(id);
       if (w) w.hidden = hidden;
+    },
+    setNotes: async (id, notes) => {
+      const w = words.get(id);
+      if (w) Object.assign(w, notes);
+    },
+    fillMemo: async (id, memo) => {
+      const w = words.get(id);
+      if (w && !w.memo) w.memo = memo;
+      return w?.memo ?? "";
     },
     saveExamples: async (id, list) => attach(words.get(id)!, list),
     setExamplesStatus: async (id, status) => {
@@ -63,6 +72,7 @@ export const demoGenerator: WordGenerator = {
     demoDictionary
       .filter((d) => d.candidate.term === term)
       .map(({ example: e }) => ({ ...e, targetText: e.text.slice(e.targetStart, e.targetEnd) })),
+  makeMemo: async ({ term }) => demoMemos[term] ?? "",
 };
 
 /** 말소리 대신 음절처럼 끊기는 신호음을 만든다. */

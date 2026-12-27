@@ -24,7 +24,7 @@ body {
   color: var(--ink);
   font: 16px/1.5 var(--font-sans), sans-serif;
 }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.55; }
 p { margin: 0; }
@@ -135,15 +135,26 @@ a { color: var(--ink); }
 .words .row { flex: 1 1 auto; min-width: 0; min-height: 64px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 16px; padding: 8px 12px; border: 0; background: none; text-align: left; }
 .words .term { min-width: 88px; font-size: 26px; }
 .words .reading { min-width: 80px; font-size: 15px; color: var(--muted); }
+.words .reading > span { display: block; }
 .words .meaning { flex: 1 1 60px; }
 .words time { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
 .detail-pane { display: flex; flex-direction: column; gap: 72px; background: var(--blush); }
 .back { display: none; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 20px; padding: 0; border: 0; background: none; font-weight: 600; }
-.detail-reading { font-size: 24px; font-weight: 500; overflow-wrap: anywhere; }
+.detail-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 24px; font-weight: 500; overflow-wrap: anywhere; }
 .detail-term { font-family: var(--ja); font-weight: 600; line-height: 1.15; font-size: clamp(40px, min(13.5vw, calc(42vw / var(--chars))), 176px); overflow-wrap: anywhere; }
 .detail-meaning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; font-size: 28px; font-weight: 600; }
 .detail-meaning .btn { font-size: 16px; }
+.detail-hangul { font-size: 20px; font-weight: 400; }
+.notes { margin-top: 20px; }
+.notes-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.memo { font-size: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.notes-actions { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: -8px; }
+.notes label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+.notes input, .notes textarea { display: block; width: 100%; margin-bottom: 12px; padding: 0 12px; border: 1px solid #8f7a77; border-radius: 6px; background: #fff; }
+.notes input { height: 48px; }
+.notes textarea { padding: 10px 12px; resize: vertical; }
+.notes [role="alert"] { margin-bottom: 12px; }
 .examples-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .example { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--blush-line); }
 .example > div { flex: 1 1 auto; min-width: 0; }

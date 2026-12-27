@@ -1,4 +1,4 @@
-import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, WordSource } from "../types";
+import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, WordNotes, WordSource } from "../types";
 
 /** 한국어로 찾는 사전 */
 export interface Dictionary {
@@ -10,6 +10,8 @@ export interface WordGenerator {
   findWords(query: string, from: "ko" | "study"): Promise<Candidate[]>;
   /** 형식 검증 전의 예문을 돌려준다. 검증은 core가 한다. */
   makeExamples(word: Pick<Word, "term" | "reading" | "meaningKo">, count: number): Promise<RawExample[]>;
+  /** 함께 알아 두면 좋은 말을 적은 짧은 메모. 덧붙일 것이 없으면 빈 문자열 */
+  makeMemo(word: Pick<Word, "term" | "reading" | "meaningKo">): Promise<string>;
 }
 
 export type RawExample = {
@@ -65,6 +67,9 @@ export interface Repository {
   addWord(word: NewWord): Promise<Word>;
   deleteWord(id: string): Promise<void>;
   setHidden(id: string, hidden: boolean): Promise<void>;
+  setNotes(id: string, notes: WordNotes): Promise<void>;
+  /** 메모가 비어 있을 때만 채우고, 저장된 메모를 돌려준다. */
+  fillMemo(id: string, memo: string): Promise<string>;
   saveExamples(wordId: string, examples: NewExample[]): Promise<Example[]>;
   setExamplesStatus(wordId: string, status: ExamplesStatus): Promise<void>;
   getExample(id: string): Promise<Example | null>;

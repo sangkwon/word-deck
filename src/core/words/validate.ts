@@ -1,9 +1,10 @@
 import { AppError } from "../errors";
 import { hasHangul, isKana, normalizeInput, toHiragana } from "../text";
-import { POS, type Candidate, type NewWord, type Pos, type WordSource } from "../types";
+import { POS, type Candidate, type NewWord, type Pos, type WordNotes, type WordSource } from "../types";
 
 export const MAX_QUERY = 40;
 const MAX_MEANING = 100;
+export const MAX_MEMO = 500;
 const SOURCES: readonly WordSource[] = ["krdict", "gemini", "manual"];
 
 type Loose = { [K in keyof NewWord]?: unknown };
@@ -26,6 +27,16 @@ export function parseNewWord(input: Loose): NewWord {
     pos: POS.includes(input.pos as Pos) ? (input.pos as Pos) : "other",
     source: SOURCES.includes(input.source as WordSource) ? (input.source as WordSource) : "manual",
   };
+}
+
+/** 고친 발음과 메모를 다듬는다. 메모의 줄바꿈은 남긴다. */
+export function parseNotes(input: { [K in keyof WordNotes]?: unknown }): WordNotes {
+  if (typeof input.pronunciationKo !== "string" || typeof input.memo !== "string") throw new AppError("invalid_input");
+  const pronunciationKo = str(input.pronunciationKo);
+  const memo = input.memo.trim();
+  if (pronunciationKo.length > MAX_QUERY) throw new AppError("invalid_input", `발음은 ${MAX_QUERY}자 이내로 입력해 주세요.`);
+  if (memo.length > MAX_MEMO) throw new AppError("invalid_input", `메모는 ${MAX_MEMO}자 이내로 입력해 주세요.`);
+  return { pronunciationKo, memo };
 }
 
 /** 외부에서 온 후보 중 쓸 수 있는 것만 남기고 중복을 없앤다. */

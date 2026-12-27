@@ -4,7 +4,7 @@ import type { Example, Pos, Word } from "@/core/types";
 
 const example = (term: string, isBaseForm = true): Example => ({ id: term, text: term, meaningKo: "", segments: [], targetStart: 0, targetEnd: term.length, isBaseForm, hasAudio: false });
 const word = (term: string, reading: string, meaningKo: string, pos: Pos = "noun", examples = [example(term)]): Word => ({
-  id: term, lang: "ja", term, reading, meaningKo, pos, source: "manual", examplesStatus: "ready", hidden: false, createdAt: "", examples,
+  id: term, lang: "ja", term, reading, meaningKo, pos, source: "manual", examplesStatus: "ready", hidden: false, pronunciationKo: "", memo: "", createdAt: "", examples,
 });
 const WORDS = [
   word("橋", "はし", "다리"), word("箸", "はし", "젓가락"), word("足", "あし", "다리"), word("猫", "ねこ", "고양이"),

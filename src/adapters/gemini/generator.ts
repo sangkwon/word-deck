@@ -37,6 +37,19 @@ const EXAMPLE = `당신은 한국인 학습자를 위한 일본어 교사입니�
 term이 猫일 때 예문 하나의 보기:
 {"text":"猫が寝ています。","meaningKo":"고양이가 자고 있습니다.","segments":[{"text":"猫が","reading":"ねこが"},{"text":"寝ています。","reading":"ねています"}],"targetText":"猫"}`;
 
+const Memo = z.object({ memo: z.string().describe("한국어 메모. 적을 것이 없으면 빈 문자열") });
+const MEMO = `당신은 한국인 학습자를 위한 일본어 교사입니다. 주어진 단어를 외울 때 도움이 되는 짧은 메모를 한국어로 쓰세요.
+- 다음 가운데 이 단어에 가장 쓸모 있는 것 하나, 많아도 둘만 고릅니다: 기본형(활용형일 때만), 비슷한 말과 그 차이, 소리나 글자가 비슷해 헷갈리는 말, 관련된 말, 격식체나 문서체, 조사 등 쓸 때 주의할 점.
+- 전체 60자 안팎. 인사말이나 설명을 덧붙이지 않고, 뜻이나 읽기를 되풀이하지 않습니다.
+- 일본어를 적을 때는 바로 뒤 괄호에 히라가나 읽기만 적습니다. 가나로만 된 말도 똑같이 합니다. 한글 발음은 적지 않습니다.
+- 확실한 것만 씁니다. 덧붙일 것이 없으면 빈 문자열을 돌려주세요.
+
+보기:
+病院 → 구분: 美容院 (びよういん) = 미용실
+旅行 → 비슷한 말: 旅 (たび), 감성적인 표현
+まだ → 구분: また (また) = 또, 다시
+会います → 기본형: 会う (あう). ~를 만나다 = ~に会う (を 아님)`;
+
 /** 사전 검색은 사람이 보며 기다리므로, 이만큼(밀리초) 답이 없으면 다음 모델에도 묻는다. */
 const FIND_PATIENCE = 4_000;
 
@@ -47,6 +60,9 @@ export function geminiGenerator(gemini: Gemini): WordGenerator {
     },
     async makeExamples({ term, reading, meaningKo }, count) {
       return (await generateJson(gemini, EXAMPLE, [{ text: JSON.stringify({ term, reading, meaningKo, count }) }], Examples)).value.examples;
+    },
+    async makeMemo({ term, reading, meaningKo }) {
+      return (await generateJson(gemini, MEMO, [{ text: JSON.stringify({ term, reading, meaningKo }) }], Memo)).value.memo;
     },
   };
 }

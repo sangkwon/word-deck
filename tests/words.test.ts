@@ -24,7 +24,7 @@ describe("단어 찾기", () => {
       repo: { getLookup: async (q: string) => saved.get(q) ?? null, saveLookup: async (q: string, l: CachedLookup) => void saved.set(q, l) },
       usage: { consume: vi.fn(async () => {}) },
       dictionary: { search: vi.fn(async () => [salt]) },
-      generator: { findWords: vi.fn(async () => [salt]), makeExamples: vi.fn(async () => []) } satisfies WordGenerator,
+      generator: { findWords: vi.fn(async () => [salt]), makeExamples: vi.fn(async () => []), makeMemo: async () => "" } satisfies WordGenerator,
     };
   };
 
@@ -86,13 +86,13 @@ describe("예문", () => {
   it("한 번 틀리면 다시 만들어 저장한다", async () => {
     const { repo, word: w } = await word();
     const makeExamples = vi.fn().mockResolvedValueOnce([{ ...raw, segments: [] }]).mockResolvedValueOnce([raw]);
-    await createExamples(w, { repo, usage, generator: { findWords: async () => [], makeExamples } });
+    await createExamples(w, { repo, usage, generator: { findWords: async () => [], makeExamples, makeMemo: async () => "" } });
     expect(await repo.getWord(w.id)).toMatchObject({ examplesStatus: "ready", examples: [{ text: raw.text }] });
   });
   it("두 번 다 틀리면 단어는 남기고 실패로 표시한다", async () => {
     const { repo, word: w } = await word();
     const makeExamples = vi.fn(async () => []);
-    await expect(createExamples(w, { repo, usage, generator: { findWords: async () => [], makeExamples } })).rejects.toThrow();
+    await expect(createExamples(w, { repo, usage, generator: { findWords: async () => [], makeExamples, makeMemo: async () => "" } })).rejects.toThrow();
     expect(makeExamples).toHaveBeenCalledTimes(2);
     expect(await repo.getWord(w.id)).toMatchObject({ examplesStatus: "failed" });
   });

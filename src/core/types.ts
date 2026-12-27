@@ -39,9 +39,15 @@ export type Word = NewWord & {
   examplesStatus: ExamplesStatus;
   /** 다 외워서 목록과 퀴즈에서 감춘 단어 */
   hidden: boolean;
+  /** 직접 고친 한글 발음. 비어 있으면 읽기에서 만든 발음을 보여 준다 */
+  pronunciationKo: string;
+  memo: string;
   createdAt: string;
   examples: Example[];
 };
+
+/** 단어 화면에서 고칠 수 있는 것 */
+export type WordNotes = Pick<Word, "pronunciationKo" | "memo">;
 
 export type QuizKind = "text" | "sound" | "blank";
 
