@@ -1,7 +1,8 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { connectAuth } from "@/adapters/supabase/auth";
+import { AppError } from "@/core/errors";
 import type { Account } from "@/core/types";
 
 /** 이 요청의 로그인 연결. 로그인을 설정하지 않았으면 null */
@@ -23,6 +24,8 @@ export async function requestAuth(): Promise<SupabaseClient | null> {
 /** 로그인한 계정. 토큰의 서명과 기한을 확인하고, 기한이 다 됐으면 새로 받는다. */
 export async function signedInAccount(auth: SupabaseClient): Promise<Account | null> {
   const { data, error } = await auth.auth.getClaims();
+  // 잠깐 연결이 안 된 것을 로그아웃으로 보지 않는다.
+  if (error && isAuthRetryableFetchError(error)) throw new AppError("unavailable", error.message, { cause: error });
   if (error || !data) return null;
   const { sub, email } = data.claims;
   return { id: sub, email: email ?? "" };

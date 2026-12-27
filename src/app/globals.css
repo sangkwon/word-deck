@@ -51,6 +51,7 @@ a { color: var(--ink); }
 .btn.dark { background: var(--ink); color: #fff; }
 .btn.accent { background: var(--accent); color: #fff; }
 .btn.white { background: #fff; }
+.btn.google { min-height: 48px; padding: 0 20px; border-color: #8f7a77; border-radius: 26px; background: #fff; }
 .btn.outline { background: transparent; border-color: var(--ink); }
 .link { min-height: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
 .icon { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; }
@@ -114,6 +115,11 @@ a { color: var(--ink); }
 @keyframes blink { 50% { opacity: 0.3; } }
 .hint { min-height: 23px; margin-top: 8px; font-size: 15px; color: var(--muted); }
 .home { align-self: flex-start; display: flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; padding: 0 8px 0 0; border: 0; background: none; font-weight: 600; color: var(--accent); }
+.add-line.guest-line input { padding-right: 16px; }
+.guest-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 18px 20px; border-radius: 10px; background: var(--blush); word-break: keep-all; }
+.guest-card > div { flex: 1 1 220px; }
+.guest-card b { font-size: 17px; }
+.guest-card p { margin: 0; }
 .hits { list-style: none; margin: 0; padding: 4px 16px; border-radius: 10px; background: var(--blush); }
 .hits li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 8px; padding: 12px 0; }
 .hits li + li { border-top: 1px solid var(--blush-line); }

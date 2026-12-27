@@ -1,5 +1,6 @@
 import { SPEECH_LANG } from "@/core/lang";
 import { encodeWav } from "@/core/reading/wav";
+import { isSample } from "@/core/samples";
 import type { Example } from "@/core/types";
 import { api } from "./api";
 
@@ -45,6 +46,10 @@ export function loadClip(exampleId: string): Promise<Clip> {
 
 /** 예문을 들려준다. 음성 파일이 없으면 내장 음성으로 읽고 null을 돌려준다. */
 export async function playExample(e: Pick<Example, "id" | "text">, rate = 1): Promise<Clip | null> {
+  if (isSample(e.id)) {
+    speak(e.text, rate);
+    return null;
+  }
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   const p = unlockPlayer();
   const mine = p.src;

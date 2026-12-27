@@ -29,3 +29,31 @@ begin
   assert consume_api_call('t', 2) and consume_api_call('t', 2) and not consume_api_call('t', 2), '하루 한도가 지켜지지 않음';
   assert not consume_api_call('zero', 0), '한도 0인데 호출됨';
 end $$;
+reset role;
+
+-- 로그인하기 전의 행을 계정에 연결하기
+insert into words (id, lang, term, reading, meaning_ko, source) values ('00000000-0000-4000-8000-000000000001', 'ja', '塩', 'しお', '소금', 'manual');
+insert into examples (id, word_id, text, meaning_ko, segments, target_start, target_end, is_base_form)
+  values ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', '塩です。', '소금입니다.', '[]', 0, 1, true);
+insert into quiz_attempts (kind, word_id, correct) values ('text', '00000000-0000-4000-8000-000000000001', true);
+insert into reading_attempts (example_id, provider, model, result) values ('00000000-0000-4000-8000-000000000002', 'fake', 'fake', '{}');
+insert into auth.users values ('00000000-0000-4000-8000-00000000000a'), ('00000000-0000-4000-8000-00000000000b');
+\echo '계정이 둘이면 멈춰야 한다. 아래 오류는 정상이다.'
+\set ON_ERROR_STOP off
+\ir ../migrations/20261227010000_link_owner.sql
+\set ON_ERROR_STOP on
+do $$ begin
+  assert (select user_id is null from words), '계정이 둘인데 연결함';
+end $$;
+delete from auth.users where id = '00000000-0000-4000-8000-00000000000b';
+\ir ../migrations/20261227010000_link_owner.sql
+\ir ../migrations/20261227010000_link_owner.sql
+do $$ begin
+  assert (select count(*) = 4 from (select user_id from words union all select user_id from examples union all select user_id from quiz_attempts union all select user_id from reading_attempts) t
+    where user_id = '00000000-0000-4000-8000-00000000000a'), '연결되지 않은 행이 있음';
+  begin
+    delete from auth.users;
+    assert false, '단어가 남아 있는데 계정이 지워짐';
+  exception when foreign_key_violation then null;
+  end;
+end $$;

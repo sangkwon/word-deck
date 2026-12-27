@@ -5,7 +5,9 @@ import { kanaToHangul, pronunciationOf } from "@/core/pronunciation-ko";
 import type { Word } from "@/core/types";
 import { searchWords } from "@/core/words/search";
 import { MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
+import { useGuest } from "./account";
 import { messageOf } from "./api";
+import { GuestSearch } from "./guest-search";
 import { useSettings } from "./settings";
 import { playExample, speak } from "./sound";
 import { BackIcon, HOME_EVENT, SpeakerIcon } from "./ui";
@@ -21,6 +23,7 @@ export function Wordbook({ words }: { words: Word[] }) {
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
   const { setHidden } = useWords();
+  const guest = useGuest();
   const { showHangul } = useSettings();
   const [query, setQuery] = useState("");
   // 바꾸면 찾는 칸이 처음 상태로 돌아간다.
@@ -78,19 +81,23 @@ export function Wordbook({ words }: { words: Word[] }) {
   return (
     <main className={open && current ? "split show-detail" : "split"}>
       <section className="pane list-pane">
-        <WordSearch
-          key={visit}
-          words={words}
-          onQuery={setQuery}
-          onAdded={(w) => {
-            switchList(false);
-            setSelected(w.id);
-          }}
-        />
+        {guest ? (
+          <GuestSearch query={query} onQuery={setQuery} missing={shown.length === 0} />
+        ) : (
+          <WordSearch
+            key={visit}
+            words={words}
+            onQuery={setQuery}
+            onAdded={(w) => {
+              switchList(false);
+              setSelected(w.id);
+            }}
+          />
+        )}
         <div>
           <div className="list-head">
             <h1 className="list-title" aria-live="polite">
-              {showHidden ? "감춘 단어" : "내 단어"} {searching ? `${list.length}개 중 ${shown.length}개` : `${list.length}개`}
+              {guest ? "예시 단어" : showHidden ? "감춘 단어" : "내 단어"} {searching ? `${list.length}개 중 ${shown.length}개` : `${list.length}개`}
             </h1>
             {showHidden ? (
               <button type="button" className="link" onClick={() => switchList(false)}>
@@ -130,15 +137,17 @@ export function Wordbook({ words }: { words: Word[] }) {
             )}
           </div>
           {shown.length === 0 ? (
-            <p>
-              {searching
-                ? `${showHidden ? "감춘 단어" : "내 단어"}에는 없습니다.`
-                : showHidden
-                  ? "감춘 단어가 없습니다."
-                  : hiddenCount
-                    ? "모두 감춘 단어입니다. 새 단어를 찾아 추가해 보세요."
-                    : "아직 단어가 없습니다. 위에서 첫 단어를 찾아 추가해 보세요."}
-            </p>
+            !guest && (
+              <p>
+                {searching
+                  ? `${showHidden ? "감춘 단어" : "내 단어"}에는 없습니다.`
+                  : showHidden
+                    ? "감춘 단어가 없습니다."
+                    : hiddenCount
+                      ? "모두 감춘 단어입니다. 새 단어를 찾아 추가해 보세요."
+                      : "아직 단어가 없습니다. 위에서 첫 단어를 찾아 추가해 보세요."}
+              </p>
+            )
           ) : (
             <ul className="words">
               {shown.map((w) => (
@@ -151,9 +160,11 @@ export function Wordbook({ words }: { words: Word[] }) {
                       <span lang="ja">{w.reading}</span> {showHangul && <span>{pronunciationOf(w)}</span>}
                     </span>
                     <span className="meaning">{w.meaningKo}</span>
-                    <time dateTime={w.createdAt} title="추가한 날짜">
-                      {addedOn(w.createdAt)}
-                    </time>
+                    {!guest && (
+                      <time dateTime={w.createdAt} title="추가한 날짜">
+                        {addedOn(w.createdAt)}
+                      </time>
+                    )}
                   </button>
                   <button type="button" className="icon" aria-label={`${w.term} 발음 듣기`} onClick={() => speak(w.reading)}>
                     <SpeakerIcon />
@@ -180,6 +191,7 @@ function addedOn(iso: string) {
 
 function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onLeave: (text: string, undo?: string) => void }) {
   const { showHangul } = useSettings();
+  const guest = useGuest();
   return (
     <>
       <div>
@@ -201,8 +213,19 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
             발음 듣기
           </button>
         </div>
-        <Notes word={word} />
-        <Manage word={word} onLeave={onLeave} />
+        {guest ? (
+          word.memo && (
+            <div className="notes">
+              <h2 className="notes-title">메모</h2>
+              <p className="memo">{word.memo}</p>
+            </div>
+          )
+        ) : (
+          <>
+            <Notes word={word} />
+            <Manage word={word} onLeave={onLeave} />
+          </>
+        )}
       </div>
       <Examples word={word} />
     </>

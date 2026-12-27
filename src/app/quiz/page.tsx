@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useGuest } from "@/client/account";
 import { useQuiz } from "@/client/quiz";
 import { speak } from "@/client/sound";
 import { EmptyNotice, SpeakerIcon } from "@/client/ui";
@@ -21,6 +22,7 @@ export default function Page() {
 
 function Quiz({ words, mode, setMode }: { words: Word[]; mode: Mode; setMode: (m: Mode) => void }) {
   const q = useQuiz(mode, () => makeWordQuiz(words, mode));
+  const guest = useGuest();
   if (!q.question) return <EmptyNotice>뜻이 서로 다른 단어가 4개 이상 있어야 퀴즈를 풀 수 있습니다.</EmptyNotice>;
   const { word, options } = q.question;
   const done = q.picked !== null;
@@ -57,6 +59,7 @@ function Quiz({ words, mode, setMode }: { words: Word[]; mode: Mode; setMode: (m
             ))}
           </div>
           <div className="count">
+            {guest && "예시 단어 "}
             {q.index + 1} / {q.total}
           </div>
         </div>

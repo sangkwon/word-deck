@@ -1,16 +1,15 @@
 import { AppError } from "@/core/errors";
 import { SPEECH_LANG } from "@/core/lang";
 import { checkWav, MAX_WAV_BYTES } from "@/core/reading/wav";
-import { handle, uuid } from "@/server/http";
-import { services } from "@/server/services";
+import { uuid } from "@/server/http";
+import { signedIn } from "@/server/services";
 
 export const maxDuration = 60;
 
 /** 녹음을 평가한다. 녹음 자체는 저장하지 않는다. */
 export const POST = (req: Request, { params }: { params: Promise<{ id: string }> }) =>
-  handle(async () => {
+  signedIn(async ({ repo, usage, assessor }) => {
     const id = uuid((await params).id);
-    const { repo, usage, assessor } = services();
     if (!assessor) throw new AppError("not_configured");
     if (Number(req.headers.get("content-length")) > MAX_WAV_BYTES) throw new AppError("bad_audio", "녹음이 너무 깁니다.");
     const audio = new Uint8Array(await req.arrayBuffer());

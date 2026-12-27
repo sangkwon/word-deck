@@ -4,6 +4,7 @@ import { AppError, type AppErrorCode } from "@/core/errors";
 const STATUS: Record<AppErrorCode, number> = {
   invalid_input: 400,
   bad_audio: 400,
+  login_required: 401,
   not_found: 404,
   duplicate: 409,
   rate_limited: 429,

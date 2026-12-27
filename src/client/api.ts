@@ -5,6 +5,7 @@ import type { AccountStatus, Candidate, Example, QuizAttempt, Word, WordNotes, W
 const MESSAGES: Record<AppErrorCode, string> = {
   invalid_input: "입력한 내용을 확인해 주세요.",
   bad_audio: "녹음을 읽지 못했습니다. 다시 녹음해 주세요.",
+  login_required: "로그인이 풀렸습니다. 다시 로그인해 주세요.",
   not_found: "이미 지워진 항목입니다. 화면을 새로 고쳐 주세요.",
   duplicate: "이미 단어장에 있는 단어입니다.",
   not_configured: "아직 연결되지 않은 기능입니다. 서버의 키 설정을 확인해 주세요.",

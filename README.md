@@ -15,17 +15,20 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 
 ### Google 로그인
 
-`SUPABASE_PUBLISHABLE_KEY`를 넣으면 로그인 버튼이 나옵니다.
+단어장은 로그인해야 쓸 수 있습니다. `SUPABASE_PUBLISHABLE_KEY`가 없으면 로그인할 수 없고, 단어장도 열리지 않습니다.
 
 1. [Google Cloud](https://console.cloud.google.com/auth/clients)에서 웹 애플리케이션 클라이언트를 만들고, 승인된 리디렉션 URI에 `https://<Supabase 프로젝트>.supabase.co/auth/v1/callback`을 넣습니다.
 2. Supabase의 Authentication > Sign In / Providers에서 Google을 켜고 클라이언트 ID와 보안 비밀을 넣습니다.
 3. Authentication > URL Configuration에서 Site URL에 배포 주소를, Redirect URLs에 `<배포 주소>/auth/callback`을 넣습니다.
+4. 쓸 사람이 한 번씩 로그인한 뒤, 2번 화면의 'Allow new users to sign up'을 끕니다. 켜 두면 Google 계정이 있는 누구나 들어올 수 있습니다.
 
 ## 개인정보
 
 광고, 방문자 분석, 추적 코드를 넣지 않았습니다. 쿠키는 Google로 로그인할 때만 만들고, 로그인을 유지하는 데만 씁니다.
 
-**로그인해도 아직 단어장이 잠기지 않습니다.** 배포 주소를 아는 사람은 누구나 단어장을 보고, 고치고, 지울 수 있습니다. 검색 엔진에는 수집하지 말라고 표시해 두었습니다. 단어, 뜻, 검색칸에 개인정보를 적지 마세요.
+단어장은 로그인한 본인만 보고 고칠 수 있습니다. 로그인하지 않으면 앱에 들어 있는 예시 단어만 나오고, 단어와 녹음을 받거나 외부 서비스에 보내지 않습니다. 검색 엔진에는 수집하지 말라고 표시해 두었습니다.
+
+사전 검색어와 결과는 계정과 연결하지 않고 함께 씁니다. 검색칸에 개인정보를 적지 마세요.
 
 ### 저장하는 것
 

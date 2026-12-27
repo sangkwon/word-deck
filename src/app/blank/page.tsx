@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuest } from "@/client/account";
 import { useQuiz } from "@/client/quiz";
 import { playExample } from "@/client/sound";
 import { EmptyNotice, Ruby, SpeakerIcon, WordRuby } from "@/client/ui";
@@ -13,6 +14,7 @@ export default function Page() {
 
 function Blank({ words }: { words: Word[] }) {
   const q = useQuiz("blank", () => makeBlankQuiz(words));
+  const guest = useGuest();
   if (!q.question) return <EmptyNotice>단어가 4개 이상이고 예문이 있어야 빈칸 채우기를 할 수 있습니다.</EmptyNotice>;
   const { word, options, example: e } = q.question;
   const done = q.picked !== null;
@@ -22,6 +24,7 @@ function Blank({ words }: { words: Word[] }) {
     <main className="stack">
       <section className="pane sentence-pane">
         <div className="count">
+          {guest && "예시 단어 "}
           {q.index + 1} / {q.total}
         </div>
         <h1>빈칸에 들어갈 단어를 고르세요</h1>

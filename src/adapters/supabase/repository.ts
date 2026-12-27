@@ -4,7 +4,6 @@ import { AppError } from "@/core/errors";
 import { STUDY_LANG } from "@/core/lang";
 import type { CachedLookup, MeteredService, Repository, UsageMeter } from "@/core/ports";
 import type { Example, ExamplesStatus, NewExample, Pos, Segment, Word, WordSource } from "@/core/types";
-import { currentUserId } from "./client";
 
 const BUCKET = "example-audio";
 const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, hidden_at, pronunciation_ko, memo, created_at";
@@ -79,11 +78,10 @@ async function run<T>(query: PromiseLike<Result<T>>): Promise<T> {
   throw new AppError("db_unavailable", res.error.message, { cause: res.error });
 }
 
-export function supabaseRepository(db: SupabaseClient): Repository {
-  const user_id = currentUserId();
-  // 로그인 전에는 user_id가 빈 행만, 로그인 뒤에는 본인 행만 다룬다.
+/** 이 사용자의 행만 다룬다. 비밀 키는 RLS를 거치지 않으므로 모든 요청에 user_id를 넣어야 한다. */
+export function supabaseRepository(db: SupabaseClient, user_id: string): Repository {
   const words = () =>
-    db.from("words").select(`${WORD_COLUMNS}, examples (${EXAMPLE_COLUMNS})`).filter("user_id", user_id ? "eq" : "is", user_id);
+    db.from("words").select(`${WORD_COLUMNS}, examples (${EXAMPLE_COLUMNS})`).eq("user_id", user_id);
 
   return {
     async listWords() {
@@ -108,22 +106,22 @@ export function supabaseRepository(db: SupabaseClient): Repository {
       return toWord(row!);
     },
     async deleteWord(id) {
-      const rows = await run(db.from("examples").select("audio_path").eq("word_id", id).not("audio_path", "is", null));
-      await run(db.from("words").delete().eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id));
+      const rows = await run(db.from("examples").select("audio_path").eq("word_id", id).eq("user_id", user_id).not("audio_path", "is", null));
+      await run(db.from("words").delete().eq("id", id).eq("user_id", user_id));
       const paths = (rows ?? []).map((r) => r.audio_path as string);
       // 파일 정리는 실패해도 단어 삭제를 되돌리지 않는다.
       if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => {});
     },
     async setHidden(id, hidden) {
       await run(
-        db.from("words").update({ hidden_at: hidden ? new Date().toISOString() : null }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id),
+        db.from("words").update({ hidden_at: hidden ? new Date().toISOString() : null }).eq("id", id).eq("user_id", user_id),
       );
     },
     async setNotes(id, { pronunciationKo, memo }) {
-      await run(db.from("words").update({ pronunciation_ko: pronunciationKo, memo }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id));
+      await run(db.from("words").update({ pronunciation_ko: pronunciationKo, memo }).eq("id", id).eq("user_id", user_id));
     },
     async fillMemo(id, memo) {
-      const mine = () => db.from("words").update({ memo }).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id);
+      const mine = () => db.from("words").update({ memo }).eq("id", id).eq("user_id", user_id);
       const filled = await run(mine().eq("memo", "").select("memo"));
       if (filled?.length) return memo;
       // 만드는 사이에 직접 적은 메모가 있으면 그것을 돌려준다.
@@ -152,16 +150,16 @@ export function supabaseRepository(db: SupabaseClient): Repository {
       return (rows ?? []).map(toExample);
     },
     async setExamplesStatus(wordId, examples_status) {
-      await run(db.from("words").update({ examples_status }).eq("id", wordId));
+      await run(db.from("words").update({ examples_status }).eq("id", wordId).eq("user_id", user_id));
     },
     async getExample(id) {
       const row = await run(
-        db.from("examples").select(EXAMPLE_COLUMNS).eq("id", id).filter("user_id", user_id ? "eq" : "is", user_id).maybeSingle().overrideTypes<ExampleRow, { merge: false }>(),
+        db.from("examples").select(EXAMPLE_COLUMNS).eq("id", id).eq("user_id", user_id).maybeSingle().overrideTypes<ExampleRow, { merge: false }>(),
       );
       return row && toExample(row);
     },
     async loadAudio(exampleId) {
-      const row = await run(db.from("examples").select("audio_path").eq("id", exampleId).maybeSingle());
+      const row = await run(db.from("examples").select("audio_path").eq("id", exampleId).eq("user_id", user_id).maybeSingle());
       if (!row?.audio_path) return null;
       const { data } = await db.storage.from(BUCKET).download(row.audio_path);
       return data && new Uint8Array(await data.arrayBuffer());
@@ -170,7 +168,7 @@ export function supabaseRepository(db: SupabaseClient): Repository {
       const audio_path = `${exampleId}.wav`;
       const { error } = await db.storage.from(BUCKET).upload(audio_path, wav, { contentType: "audio/wav", upsert: true });
       if (error) throw new AppError("db_unavailable", error.message, { cause: error });
-      await run(db.from("examples").update({ audio_path }).eq("id", exampleId));
+      await run(db.from("examples").update({ audio_path }).eq("id", exampleId).eq("user_id", user_id));
     },
     async addQuizAttempt(a) {
       await run(

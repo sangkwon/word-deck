@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { guestWords } from "@/core/samples";
 import type { Candidate, Word, WordNotes, WordSource } from "@/core/types";
+import { useAccount, useGuest } from "./account";
 import { api, messageOf } from "./api";
 
 type Store = {
@@ -29,7 +31,20 @@ export function useWords(): Store {
   return store;
 }
 
+const none: ReadonlySet<string> = new Set();
+const refuse = () => Promise.reject(new Error("로그인해야 쓸 수 있습니다."));
+/** 서버의 단어장이 없을 때. 단어를 바꾸는 기능은 화면에 나오지 않는다. */
+const READ_ONLY = { making: none, memoing: none, add: refuse, remove: refuse, setHidden: refuse, setNotes: refuse, makeMemo: refuse, makeExamples: refuse };
+
+/** 로그인했으면 내 단어, 아니면 예시 단어를 준다. */
 export function WordsProvider({ children }: { children: ReactNode }) {
+  const { account, error, reload } = useAccount();
+  const guest = useGuest();
+  if (!account || guest) return <Context value={{ ...READ_ONLY, words: guest ? guestWords : null, error, reload }}>{children}</Context>;
+  return <MyWords key={account.email}>{children}</MyWords>;
+}
+
+function MyWords({ children }: { children: ReactNode }) {
   const [words, setWords] = useState<Word[] | null>(null);
   const [error, setError] = useState("");
   const [making, setMaking] = useState<ReadonlySet<string>>(new Set());
