@@ -129,6 +129,13 @@ export async function decline(userId: string): Promise<void> {
   await accounts.delete(userId);
 }
 
+/** 탈퇴. 데이터를 모두 지운 뒤 계정을 지운다. 동의 기록은 계정과 함께 지워진다. */
+export async function withdraw(userId: string): Promise<void> {
+  const { accounts, repoFor } = shared();
+  await repoFor(userId).deleteEverything();
+  await accounts.delete(userId);
+}
+
 /** 로그인하고 가입 확인을 마친 사용자만 쓰는 API. 확인이 먼저이고, 막히면 run을 부르지 않는다. */
 export const signedIn = (run: (s: Services) => Promise<Response>): Promise<Response> =>
   handle(async () => {

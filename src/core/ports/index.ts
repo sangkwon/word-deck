@@ -79,10 +79,13 @@ export interface Repository {
   getExample(id: string): Promise<Example | null>;
   loadAudio(exampleId: string): Promise<Uint8Array | null>;
   saveAudio(exampleId: string, wav: Uint8Array): Promise<void>;
+  /** 내 단어와 예문이 아니면 AppError("not_found") */
   addQuizAttempt(attempt: QuizAttempt): Promise<void>;
   addReadingAttempt(exampleId: string, result: AssessResult): Promise<void>;
   getLookup(query: string): Promise<CachedLookup | null>;
   saveLookup(query: string, lookup: CachedLookup): Promise<void>;
+  /** 이 사용자의 단어, 예문, 기록과 음성 파일을 모두 지운다. 중간에 실패하면 오류를 내고, 다시 부르면 이어서 지운다. */
+  deleteEverything(): Promise<void>;
 }
 
 /** 동의 기록 */
@@ -96,6 +99,7 @@ export interface Consents {
 
 /** 로그인 계정 관리 */
 export interface Accounts {
+  /** 이미 지워진 계정이면 그대로 끝낸다. */
   delete(userId: string): Promise<void>;
 }
 

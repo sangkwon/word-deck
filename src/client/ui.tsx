@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { CONTACT } from "@/core/consent";
 import { rubyParts, type RubyPart } from "@/core/text";
 import { LoginLink } from "./account";
 
@@ -123,5 +124,18 @@ export function EmptyNotice({ children }: { children: ReactNode }) {
         단어장으로 가기
       </Link>
     </main>
+  );
+}
+
+/** 첫 화면 맨 아래. 처리방침은 다른 글과 구분되게 굵게 쓴다. */
+export function SiteFooter() {
+  return (
+    <footer className="site-foot">
+      <Link href="/terms">이용약관</Link>
+      <Link href="/privacy">
+        <b>개인정보 처리방침</b>
+      </Link>
+      <a href={`mailto:${CONTACT}`}>문의</a>
+    </footer>
   );
 }

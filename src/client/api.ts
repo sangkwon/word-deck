@@ -49,6 +49,8 @@ export const api = {
   agree: async () => void (await post("account/consent", { version: CONSENT_VERSION, ...Object.fromEntries(CONSENT_ITEMS.map((item) => [item, true])) })),
   /** 동의하지 않고 나간다. 새 계정이면 지워진다. */
   decline: async () => void (await send("account/consent", { method: "DELETE" })),
+  /** 탈퇴. 계정과 데이터를 모두 지운다. */
+  withdraw: async () => void (await post("account/withdrawal", { confirm: true })),
   setRecording: async (on: boolean) =>
     void (await send("account/recording", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, version: CONSENT_VERSION }) })),
   words: async (): Promise<Word[]> => (await send("words")).json(),

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { projectOrigin } from "@/adapters/supabase/client";
-import { supabaseRepository } from "@/adapters/supabase/repository";
+import { supabaseAccounts, supabaseRepository } from "@/adapters/supabase/repository";
 import { guestWords, isSample } from "@/core/samples";
 import { signedIn } from "@/server/services";
 
@@ -38,6 +38,7 @@ it("단어장의 모든 요청에 사용자 id가 들어간다", async () => {
     saveAudio: () => repo.saveAudio("e", new Uint8Array(1)),
     addQuizAttempt: () => repo.addQuizAttempt({ kind: "text", wordId: "w", exampleId: null, chosenWordId: "w", correct: true }),
     addReadingAttempt: () => repo.addReadingAttempt("e", { status: "assessed", segments: [], provider: "p", model: "m" }),
+    deleteEverything: () => repo.deleteEverything(),
   };
   for (const [name, call] of Object.entries(calls)) {
     seen.length = 0;
@@ -49,6 +50,55 @@ it("단어장의 모든 요청에 사용자 id가 들어간다", async () => {
       else expect(r.url.searchParams.get("user_id"), `${name} ${r.method}`).toBe("eq.me");
     }
   }
+});
+
+/** 요청을 차례로 적고, 정한 답을 준다. */
+function fakeDb(answer: (method: string, url: URL) => unknown) {
+  const log: string[] = [];
+  const db = createClient("https://abc.supabase.co", "secret", {
+    global: {
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        const method = init?.method ?? "GET";
+        log.push(`${method} ${url.pathname.split("/").at(-1)}`);
+        const body = answer(method, url);
+        return body instanceof Response ? body : Response.json(body);
+      },
+    },
+  });
+  return { db, log };
+}
+
+it("탈퇴하면 음성 파일을 먼저 지우고, 남은 파일이 없을 때 행을 지운다", async () => {
+  const pages = [[{ id: "a", audio_path: "a.wav" }], [{ id: "b", audio_path: "b.wav" }], []];
+  const { db, log } = fakeDb((method) => (method === "GET" ? pages.shift() : []));
+  await supabaseRepository(db, "me").deleteEverything();
+  const page = ["GET examples", "DELETE example-audio", "PATCH examples"];
+  expect(log).toEqual([...page, ...page, "GET examples", "DELETE quiz_attempts", "DELETE reading_attempts", "DELETE examples", "DELETE words"]);
+});
+
+it("음성 파일을 지우지 못하면 행을 남기고 멈춘다", async () => {
+  const { db, log } = fakeDb((method, url) =>
+    url.pathname.startsWith("/storage/") ? Response.json({ message: "x" }, { status: 500 }) : method === "GET" ? [{ id: "a", audio_path: "a.wav" }] : [],
+  );
+  await expect(supabaseRepository(db, "me").deleteEverything()).rejects.toMatchObject({ code: "db_unavailable" });
+  expect(log).toEqual(["GET examples", "DELETE example-audio"]);
+});
+
+it("이미 지워진 계정을 지우는 것은 성공으로 본다", async () => {
+  const gone = fakeDb(() => Response.json({ code: 404, error_code: "user_not_found", msg: "User not found" }, { status: 404 }));
+  await supabaseAccounts(gone.db).delete("11111111-1111-4111-8111-111111111111");
+  const broken = fakeDb(() => Response.json({ code: 500, error_code: "unexpected_failure", msg: "x" }, { status: 500 }));
+  await expect(supabaseAccounts(broken.db).delete("11111111-1111-4111-8111-111111111111")).rejects.toMatchObject({ code: "unavailable" });
+});
+
+it("남의 단어에는 퀴즈 기록을 남기지 못한다", async () => {
+  const attempt = { kind: "text" as const, wordId: "mine", chosenWordId: "others", exampleId: null, correct: false };
+  const { db, log } = fakeDb(() => [{ id: "mine" }]);
+  await expect(supabaseRepository(db, "me").addQuizAttempt(attempt)).rejects.toMatchObject({ code: "not_found" });
+  expect(log).toEqual(["GET words"]);
+  await supabaseRepository(db, "me").addQuizAttempt({ ...attempt, chosenWordId: "mine", correct: true });
+  expect(log.at(-1)).toBe("POST quiz_attempts");
 });
 
 afterEach(() => vi.unstubAllEnvs());

@@ -61,3 +61,10 @@ do $$ begin
   exception when foreign_key_violation then null;
   end;
 end $$;
+
+-- 탈퇴: 앱이 지우는 순서대로 지우면 계정까지 지워진다.
+delete from quiz_attempts where user_id = '00000000-0000-4000-8000-00000000000a';
+delete from reading_attempts where user_id = '00000000-0000-4000-8000-00000000000a';
+delete from examples where user_id = '00000000-0000-4000-8000-00000000000a';
+delete from words where user_id = '00000000-0000-4000-8000-00000000000a';
+delete from auth.users where id = '00000000-0000-4000-8000-00000000000a';

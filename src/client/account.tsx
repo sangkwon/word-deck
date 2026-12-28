@@ -13,6 +13,10 @@ type Store = {
   signOut: () => Promise<void>;
   agree: () => Promise<void>;
   decline: () => Promise<void>;
+  /** 계정과 데이터를 모두 지운다. */
+  withdraw: () => Promise<void>;
+  /** 방금 탈퇴했는지. 로그아웃하면 화면이 새로 그려지므로 화면이 아니라 여기에 둔다. */
+  withdrawn: boolean;
   /** 녹음을 보내는 데 동의하거나 거둔다. */
   setRecording: (on: boolean) => Promise<void>;
 };
@@ -21,6 +25,7 @@ const Context = createContext<Store | null>(null);
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<AccountStatus | null>(null);
   const [error, setError] = useState("");
+  const [withdrawn, setWithdrawn] = useState(false);
   const load = useCallback(() => api.account().then(setAccount, (e) => setError(messageOf(e))), []);
   useEffect(() => void load(), [load]);
 
@@ -40,11 +45,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     await api.decline();
     setAccount((a) => a && { ...a, email: null });
   };
+  const withdraw = async () => {
+    await api.withdraw();
+    setWithdrawn(true);
+    setAccount((a) => a && { ...a, email: null });
+  };
   const setRecording = async (on: boolean) => {
     await api.setRecording(on);
     setAccount((a) => a && { ...a, recording: on });
   };
-  return <Context value={{ account, error, reload, signOut, agree, decline, setRecording }}>{children}</Context>;
+  return <Context value={{ account, error, reload, signOut, agree, decline, withdraw, withdrawn, setRecording }}>{children}</Context>;
 }
 
 export function useAccount(): Store {
@@ -86,7 +96,7 @@ export function GoogleButton() {
         Google로 로그인
       </a>
       <p>
-        만 18세 이상만 쓸 수 있습니다. <Link href="/privacy">개인정보 처리방침</Link>
+        만 18세 이상만 쓸 수 있습니다. <Link href="/terms">이용약관</Link> · <Link href="/privacy">개인정보 처리방침</Link>
       </p>
     </div>
   );
@@ -167,6 +177,17 @@ export function AccountSection() {
               따라 읽기
             </Link>
           )}
+        </div>
+      )}
+      {account.email !== null && (
+        <div className="setting">
+          <span>
+            <span className="setting-name">탈퇴</span>
+            <span className="setting-note">계정과 단어, 학습 기록을 모두 지웁니다.</span>
+          </span>
+          <Link href="/withdraw" className="btn pill outline">
+            탈퇴하기
+          </Link>
         </div>
       )}
       {error && <p role="alert">{error}</p>}

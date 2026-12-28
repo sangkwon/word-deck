@@ -7,15 +7,18 @@ import { CONSENT_ITEMS, type ConsentItem } from "@/core/consent";
 import { useAccount, useNeedsConsent } from "./account";
 import { messageOf } from "./api";
 
-/** 로그인한 뒤 가입 확인을 마칠 때까지 다른 화면 대신 보인다. 처리방침은 읽을 수 있게 둔다. */
+const OPEN = ["/terms", "/privacy", "/withdraw"];
+
+/** 로그인한 뒤 가입 확인을 마칠 때까지 다른 화면 대신 보인다. 약관, 처리방침, 탈퇴는 열어 둔다. */
 export function ConsentGate({ children }: { children: ReactNode }) {
   const path = usePathname();
-  return useNeedsConsent() && path !== "/privacy" ? <ConsentForm /> : children;
+  // 글을 읽고 돌아와도 체크한 것이 남게 여기에 둔다.
+  const [checked, setChecked] = useState<ReadonlySet<ConsentItem>>(new Set());
+  return useNeedsConsent() && !OPEN.includes(path) ? <ConsentForm checked={checked} setChecked={setChecked} /> : children;
 }
 
-function ConsentForm() {
+function ConsentForm({ checked, setChecked }: { checked: ReadonlySet<ConsentItem>; setChecked: (next: ReadonlySet<ConsentItem>) => void }) {
   const { account, agree, decline } = useAccount();
-  const [checked, setChecked] = useState<ReadonlySet<ConsentItem>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,10 +56,16 @@ function ConsentForm() {
     <main className="pane doc">
       <h1>시작하기 전에 확인해 주세요</h1>
       <p>
-        <span className="account-email">{account?.email}</span> 계정으로 로그인했습니다. 아래 세 가지를 모두 확인해야 단어장을 쓸 수 있습니다. 유럽경제지역, 스위스, 영국에서는 아직 쓸 수 없습니다.
+        <span className="account-email">{account?.email}</span> 계정으로 로그인했습니다. 아래 네 가지를 모두 확인해야 단어장을 쓸 수 있습니다. 유럽경제지역, 스위스, 영국에서는 아직 쓸 수 없습니다.
       </p>
       <form onSubmit={submit}>
         {check("adult", <b>만 18세 이상입니다.</b>)}
+        {check(
+          "terms",
+          <b>
+            <Link href="/terms">이용약관</Link>에 동의합니다.
+          </b>,
+        )}
         {check(
           "privacy",
           <>
@@ -93,7 +102,7 @@ function ConsentForm() {
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
-        <p className="setting-note">동의하지 않고 나가면 로그아웃하고, 방금 만든 계정을 지웁니다. 이미 쓰던 계정과 단어는 지우지 않습니다.</p>
+        <p className="setting-note">동의하지 않고 나가면 로그아웃하고, 방금 만든 계정을 지웁니다. 이미 쓰던 계정과 단어는 지우지 않으니, 지우려면 <Link href="/withdraw">탈퇴</Link>해 주세요.</p>
       </form>
     </main>
   );
