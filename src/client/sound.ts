@@ -3,8 +3,12 @@ import { encodeWav } from "@/core/reading/wav";
 import { isSample } from "@/core/samples";
 import type { Example } from "@/core/types";
 import { api } from "./api";
+import { pickVoice } from "./voice";
 
 export const SLOW = 0.6;
+
+// Chrome은 음성 목록을 처음 물을 때 빈 목록을 주고 뒤늦게 채운다. 첫 재생부터 고를 수 있게 미리 물어 둔다.
+if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
 
 /** 기기 내장 음성으로 읽는다. */
 export function speak(text: string, rate = 1) {
@@ -13,7 +17,7 @@ export function speak(text: string, rate = 1) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = SPEECH_LANG;
   u.rate = rate;
-  const voice = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === SPEECH_LANG);
+  const voice = pickVoice(speechSynthesis.getVoices(), SPEECH_LANG);
   if (voice) u.voice = voice;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
