@@ -1,8 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONSENT_VERSION, type ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
 import { STUDY_LANG } from "@/core/lang";
-import type { CachedLookup, MeteredService, Repository, UsageMeter } from "@/core/ports";
+import type { Accounts, CachedLookup, Consents, MeteredService, Repository, UsageMeter } from "@/core/ports";
 import type { Example, ExamplesStatus, NewExample, Pos, Segment, Word, WordSource } from "@/core/types";
 
 const BUCKET = "example-audio";
@@ -239,6 +240,26 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
     },
   };
 }
+
+export const supabaseConsents = (db: SupabaseClient): Consents => ({
+  async list(user_id) {
+    const rows = await run(db.from("consents").select("kind").eq("user_id", user_id).eq("version", CONSENT_VERSION));
+    return (rows ?? []).map((r) => r.kind as ConsentKind);
+  },
+  async save(user_id, kind) {
+    await run(db.from("consents").upsert({ user_id, kind, version: CONSENT_VERSION }, { onConflict: "user_id,kind,version", ignoreDuplicates: true }));
+  },
+  async withdraw(user_id, kind) {
+    await run(db.from("consents").delete().eq("user_id", user_id).eq("kind", kind));
+  },
+});
+
+export const supabaseAccounts = (db: SupabaseClient): Accounts => ({
+  async delete(userId) {
+    const { error } = await db.auth.admin.deleteUser(userId);
+    if (error) throw new AppError("unavailable", error.message, { cause: error });
+  },
+});
 
 export function supabaseUsageMeter(db: SupabaseClient, limits: Record<MeteredService, number>): UsageMeter {
   return {

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GoogleButton, useGuest } from "@/client/account";
+import { GoogleButton, useAccount, useGuest } from "@/client/account";
 import { api, messageOf } from "@/client/api";
+import { RecordingConsent } from "@/client/consent";
 import { micMessage, startRecording, type Recorder } from "@/client/recorder";
 import { BARS, loadClip, playExample, SLOW } from "@/client/sound";
 import { EmptyNotice, SpeakerIcon } from "@/client/ui";
@@ -34,6 +35,8 @@ function Sentence({ example, no, total, onNext }: { example: Example; no: number
   const [result, setResult] = useState<AssessResult | null>(null);
   const [error, setError] = useState("");
   const guest = useGuest();
+  const canRecord = useAccount().account?.recording ?? false;
+  const [asking, setAsking] = useState(false);
   const recorder = useRef<Recorder | null>(null);
   const alive = useRef(true);
 
@@ -141,12 +144,18 @@ function Sentence({ example, no, total, onNext }: { example: Example; no: number
           </div>
           <div className="wave-row">
             <div className="wave-label">내 발음</div>
-            {guest ? <div>로그인하면 내 발음을 녹음하고, 다시 읽을 부분을 확인할 수 있습니다.</div> : <Bars peaks={mine} accent />}
+            {guest ? <div>로그인하면 내 발음을 녹음하고, 다시 읽을 부분을 확인할 수 있습니다.</div> : !canRecord ? <div>녹음을 보내는 데 동의하면 다시 읽을 부분을 알려 줍니다.</div> : <Bars peaks={mine} accent />}
             <div className="buttons">
               {guest ? (
                 <GoogleButton />
               ) : (
-                <button type="button" className="btn pill accent" disabled={step === "starting" || step === "checking"} onClick={() => void record()}>
+                <button
+                  type="button"
+                  className="btn pill accent"
+                  disabled={step === "starting" || step === "checking"}
+                  aria-expanded={canRecord ? undefined : asking}
+                  onClick={() => (canRecord ? void record() : setAsking(!asking))}
+                >
                   {step === "recording" ? "녹음 끝내기" : mine ? "다시 녹음" : "녹음 시작"}
                 </button>
               )}
@@ -155,6 +164,7 @@ function Sentence({ example, no, total, onNext }: { example: Example; no: number
               </button>
             </div>
           </div>
+          {asking && !canRecord && <RecordingConsent onClose={() => setAsking(false)} />}
         </div>
       </section>
     </main>

@@ -1,7 +1,7 @@
 -- 마이그레이션 뒤에 지켜져야 할 것. 하나라도 어긋나면 오류로 끝난다.
 \set ON_ERROR_STOP on
 do $$ begin
-  assert (select count(*) = 6 and bool_and(relrowsecurity) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'), 'RLS가 꺼진 표가 있음';
+  assert (select count(*) = 7 and bool_and(relrowsecurity) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'), 'RLS가 꺼진 표가 있음';
   assert not exists (
     select from pg_class c, unnest(array['anon', 'authenticated']) r
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
@@ -45,7 +45,11 @@ insert into auth.users values ('00000000-0000-4000-8000-00000000000a'), ('000000
 do $$ begin
   assert (select user_id is null from words), '계정이 둘인데 연결함';
 end $$;
+insert into consents (user_id, kind, version) values ('00000000-0000-4000-8000-00000000000b', 'signup', '1'), ('00000000-0000-4000-8000-00000000000b', 'recording', '1');
 delete from auth.users where id = '00000000-0000-4000-8000-00000000000b';
+do $$ begin
+  assert not exists (select from consents), '계정을 지워도 동의 기록이 남음';
+end $$;
 \ir ../migrations/20261227010000_link_owner.sql
 \ir ../migrations/20261227010000_link_owner.sql
 do $$ begin

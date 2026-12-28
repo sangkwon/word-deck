@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_KR, Klee_One } from "next/font/google";
 import type { ReactNode } from "react";
 import { AccountProvider, LoginNotice } from "@/client/account";
+import { ConsentGate } from "@/client/consent";
 import { ThemeSync } from "@/client/settings";
 import { Header } from "@/client/ui";
 import { WordsProvider } from "@/client/words-context";
@@ -37,7 +38,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AccountProvider>
           <Header version={deployVersion(process.env)} />
           <LoginNotice />
-          <WordsProvider>{children}</WordsProvider>
+          <WordsProvider>
+            <ConsentGate>{children}</ConsentGate>
+          </WordsProvider>
         </AccountProvider>
       </body>
     </html>

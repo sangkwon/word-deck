@@ -3,7 +3,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { guestWords } from "@/core/samples";
 import type { Candidate, Word, WordEdit, WordSource } from "@/core/types";
-import { useAccount, useGuest } from "./account";
+import { useAccount, useGuest, useNeedsConsent } from "./account";
 import { api, messageOf } from "./api";
 
 type Store = {
@@ -41,7 +41,8 @@ const READ_ONLY = { making: none, memoing: none, add: refuse, remove: refuse, se
 export function WordsProvider({ children }: { children: ReactNode }) {
   const { account, error, reload } = useAccount();
   const guest = useGuest();
-  if (!account || guest) return <Context value={{ ...READ_ONLY, words: guest ? guestWords : null, error, reload }}>{children}</Context>;
+  const waiting = useNeedsConsent();
+  if (!account || guest || waiting) return <Context value={{ ...READ_ONLY, words: guest ? guestWords : null, error, reload }}>{children}</Context>;
   return <MyWords key={account.email}>{children}</MyWords>;
 }
 

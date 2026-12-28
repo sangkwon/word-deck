@@ -1,17 +1,11 @@
 import { AppError } from "@/core/errors";
-import type { AccountStatus } from "@/core/types";
-import { requestAuth, signedInAccount } from "@/server/auth";
+import { requestAuth } from "@/server/auth";
 import { handle } from "@/server/http";
+import { accountStatus } from "@/server/services";
 
 export const dynamic = "force-dynamic";
 
-export const GET = () =>
-  handle(async () => {
-    const auth = await requestAuth();
-    const account = auth && (await signedInAccount(auth));
-    const status: AccountStatus = { enabled: auth !== null, email: account?.email ?? null };
-    return Response.json(status, { headers: { "Cache-Control": "private, no-store" } });
-  });
+export const GET = () => handle(async () => Response.json(await accountStatus(), { headers: { "Cache-Control": "private, no-store" } }));
 
 /** 이 기기에서만 로그아웃한다. */
 export const DELETE = () =>

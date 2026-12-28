@@ -6,9 +6,11 @@ import { geminiSpeech } from "@/adapters/gemini/speech";
 import { krdictDictionary } from "@/adapters/krdict";
 import { selectAssessor } from "@/adapters/pronunciation";
 import { connect } from "@/adapters/supabase/client";
-import { supabaseRepository, supabaseUsageMeter } from "@/adapters/supabase/repository";
+import { supabaseAccounts, supabaseConsents, supabaseRepository, supabaseUsageMeter } from "@/adapters/supabase/repository";
+import type { ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
-import type { Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
+import type { Accounts, Consents, Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
+import type { Account, AccountStatus } from "@/core/types";
 import { requestAuth, signedInAccount } from "./auth";
 import { handle } from "./http";
 
@@ -20,6 +22,8 @@ export type Services = {
   generator: WordGenerator | null;
   speech: SpeechSynthesizer | null;
   assessor: PronunciationAssessor | null;
+  /** 녹음을 보내는 데 동의했는지 */
+  recording: boolean;
 };
 
 const limit = (name: string, fallback: number) => {
@@ -31,7 +35,7 @@ const limit = (name: string, fallback: number) => {
 const list = (name: string, fallback: string) => (process.env[name] || fallback).split(",").map((s) => s.trim()).filter(Boolean);
 
 /** 사용자와 관계없이 함께 쓰는 것. 저장소만 사용자마다 다르다. */
-type Shared = Omit<Services, "repo"> & { repoFor: (userId: string) => Repository };
+type Shared = Omit<Services, "repo" | "recording"> & { repoFor: (userId: string) => Repository; consents: Consents; accounts: Accounts };
 
 function build(): Shared {
   const env = process.env;
@@ -46,6 +50,8 @@ function build(): Shared {
     const repo = memoryRepository();
     return {
       repoFor: () => repo,
+      consents: { list: async () => ["signup", "recording"], save: async () => {}, withdraw: async () => {} },
+      accounts: { delete: async () => {} },
       usage: unlimitedUsage,
       dictionary: null,
       generator: demoGenerator,
@@ -59,6 +65,8 @@ function build(): Shared {
   const db = connect(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
   return {
     repoFor: (userId) => supabaseRepository(db, userId),
+    consents: supabaseConsents(db),
+    accounts: supabaseAccounts(db),
     usage: supabaseUsageMeter(db, {
       krdict: limit("KRDICT_DAILY_LIMIT", 1000),
       gemini_text: limit("GEMINI_TEXT_DAILY_LIMIT", 200),
@@ -76,22 +84,58 @@ function build(): Shared {
 const holder = globalThis as { __wordDeckServices?: Shared };
 const shared = (): Shared => (holder.__wordDeckServices ??= build());
 
-/** 로그인한 사용자의 id. 로그인을 설정하지 않은 배포는 열어 두지 않고 막는다. */
-async function userId(): Promise<string> {
-  if (process.env.WORD_DECK_DEMO === "1") return "demo";
+const isDemo = () => process.env.WORD_DECK_DEMO === "1";
+
+/** 로그인한 계정. 로그인을 설정하지 않은 배포는 열어 두지 않고 막는다. */
+export async function requireAccount(): Promise<Account> {
+  if (isDemo()) return { id: "demo", email: "" };
   const auth = await requestAuth();
   if (!auth) throw new AppError("not_configured", "SUPABASE_URL과 SUPABASE_PUBLISHABLE_KEY 환경 변수를 넣어 주세요.");
   const account = await signedInAccount(auth);
   if (!account) throw new AppError("login_required");
-  return account.id;
+  return account;
 }
 
-/** 로그인한 사용자만 쓰는 API. 로그인 확인이 먼저이고, 로그인하지 않았으면 run을 부르지 않는다. */
+/** 화면에 알려 줄 계정 상태 */
+export async function accountStatus(): Promise<AccountStatus> {
+  const auth = await requestAuth();
+  if (!auth) return { enabled: false, email: null, agreed: true, recording: isDemo() };
+  const account = await signedInAccount(auth);
+  if (!account) return { enabled: true, email: null, agreed: false, recording: false };
+  const kinds = await shared().consents.list(account.id);
+  return { enabled: true, email: account.email, agreed: kinds.includes("signup"), recording: kinds.includes("recording") };
+}
+
+/** 가입 확인을 마쳤는지 보고, 동의한 것을 돌려준다. */
+async function requireSignup(userId: string): Promise<ConsentKind[]> {
+  const kinds = await shared().consents.list(userId);
+  if (!kinds.includes("signup")) throw new AppError("consent_required");
+  return kinds;
+}
+
+export const agree = (userId: string): Promise<void> => shared().consents.save(userId, "signup");
+
+/** 녹음을 보내는 데 동의하거나, 동의를 거둔다. */
+export async function setRecordingConsent(userId: string, on: boolean): Promise<void> {
+  if (!on) return shared().consents.withdraw(userId, "recording");
+  await requireSignup(userId);
+  await shared().consents.save(userId, "recording");
+}
+
+/** 동의하지 않은 계정을 지운다. 이미 쓰던 계정(동의했거나 단어가 있음)은 지우지 않는다. */
+export async function decline(userId: string): Promise<void> {
+  const { consents, accounts, repoFor } = shared();
+  if ((await consents.list(userId)).length || (await repoFor(userId).listWords()).length) return;
+  await accounts.delete(userId);
+}
+
+/** 로그인하고 가입 확인을 마친 사용자만 쓰는 API. 확인이 먼저이고, 막히면 run을 부르지 않는다. */
 export const signedIn = (run: (s: Services) => Promise<Response>): Promise<Response> =>
   handle(async () => {
-    const id = await userId();
-    const { repoFor, ...rest } = shared();
-    const res = await run({ ...rest, repo: repoFor(id) });
+    const account = await requireAccount();
+    const { repoFor, assessor, usage, dictionary, generator, speech } = shared();
+    const kinds = await requireSignup(account.id);
+    const res = await run({ usage, dictionary, generator, speech, assessor, repo: repoFor(account.id), recording: kinds.includes("recording") });
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   });

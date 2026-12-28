@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 3100;
 /** 가짜 Supabase에 이어 로그인을 시험하는 서버 */
 export const LOGIN_PORT = 3101;
-const FAKE_SUPABASE_PORT = 3102;
+export const FAKE_SUPABASE_PORT = 3102;
 
 export default defineConfig({
   testDir: "e2e",

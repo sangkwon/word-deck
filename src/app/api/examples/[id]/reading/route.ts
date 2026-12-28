@@ -8,8 +8,9 @@ export const maxDuration = 60;
 
 /** 녹음을 평가한다. 녹음 자체는 저장하지 않는다. */
 export const POST = (req: Request, { params }: { params: Promise<{ id: string }> }) =>
-  signedIn(async ({ repo, usage, assessor }) => {
+  signedIn(async ({ repo, usage, assessor, recording }) => {
     const id = uuid((await params).id);
+    if (!recording) throw new AppError("recording_consent_required");
     if (!assessor) throw new AppError("not_configured");
     if (Number(req.headers.get("content-length")) > MAX_WAV_BYTES) throw new AppError("bad_audio", "녹음이 너무 깁니다.");
     const audio = new Uint8Array(await req.arrayBuffer());
