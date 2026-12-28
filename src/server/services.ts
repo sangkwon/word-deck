@@ -82,7 +82,7 @@ function build(): Shared {
     dictionary: env.KRDICT_API_KEY ? krdictDictionary(env.KRDICT_API_KEY) : null,
     generator: gemini && geminiGenerator(gemini),
     speech: gemini && geminiSpeech(gemini),
-    wordSpeech: env.GOOGLE_TTS_API_KEY ? googleSpeech(env.GOOGLE_TTS_API_KEY, env.GOOGLE_TTS_VOICE || "ja-JP-Chirp3-HD-Kore") : null,
+    wordSpeech: env.GOOGLE_TTS_API_KEY ? googleSpeech(env.GOOGLE_TTS_API_KEY) : null,
     assessor: selectAssessor(env.PRONUNCIATION_PROVIDER || (azure ? "azure" : "gemini"), { gemini, azure }),
   };
 }

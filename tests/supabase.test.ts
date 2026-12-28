@@ -73,12 +73,10 @@ function fakeDb(answer: (method: string, url: URL) => unknown) {
 
 it("탈퇴하면 음성 파일을 먼저 지우고, 남은 파일이 없을 때 행을 지운다", async () => {
   const pages = [[{ id: "a", audio_path: "a.wav" }], [{ id: "b", audio_path: "b.wav" }], []];
-  const files = [[{ name: "w-1.mp3" }], []];
-  const { db, log } = fakeDb((method, url) => (url.pathname.includes("/object/list/") ? files.shift() : method === "GET" ? pages.shift() : []));
+  const { db, log } = fakeDb((method) => (method === "GET" ? pages.shift() : []));
   await supabaseRepository(db, "me").deleteEverything();
   const page = ["GET examples", "DELETE example-audio", "PATCH examples"];
-  const words = ["POST example-audio", "DELETE example-audio", "POST example-audio"];
-  expect(log).toEqual([...page, ...page, "GET examples", ...words, "DELETE quiz_attempts", "DELETE reading_attempts", "DELETE examples", "DELETE words"]);
+  expect(log).toEqual([...page, ...page, "GET examples", "DELETE quiz_attempts", "DELETE reading_attempts", "DELETE examples", "DELETE words"]);
 });
 
 it("음성 파일을 지우지 못하면 행을 남기고 멈춘다", async () => {
@@ -89,34 +87,17 @@ it("음성 파일을 지우지 못하면 행을 남기고 멈춘다", async () =
   expect(log).toEqual(["GET examples", "DELETE example-audio"]);
 });
 
-it("단어 음성은 사용자 폴더에 두고, 읽기나 목소리가 바뀌면 다른 파일로 본다", async () => {
+it("단어 음성은 사용자와 관계없이 읽기와 목소리로 찾는다", async () => {
   const paths: string[] = [];
   const { db } = fakeDb((_, url) => (paths.push(url.pathname), {}));
-  const repo = supabaseRepository(db, "me");
-  await repo.saveWordAudio("w", "kore\nしお", new Uint8Array(1));
-  await repo.loadWordAudio("w", "kore\nしお");
-  await repo.loadWordAudio("w", "kore\nえん");
-  expect(paths[0]).toMatch(/\/example-audio\/words\/me\/w-[0-9a-f]{16}\.mp3$/);
-  const names = paths.map((p) => p.split("/").at(-1));
+  await supabaseRepository(db, "me").saveWordAudio("しお", "Neural2-B", new Uint8Array(1));
+  await supabaseRepository(db, "you").loadWordAudio("しお", "Neural2-B");
+  await supabaseRepository(db, "me").loadWordAudio("えん", "Neural2-B");
+  await supabaseRepository(db, "me").loadWordAudio("しお", "Neural2-C");
+  const names = paths.map((p) => p.slice(p.indexOf("/word-audio/")));
+  expect(names[0]).toMatch(/^\/word-audio\/Neural2-B\/[0-9a-f]{64}\.mp3$/);
   expect(names[1]).toBe(names[0]);
-  expect(names[2]).not.toBe(names[0]);
-});
-
-it("단어를 지우면 그 단어의 음성 파일도 지운다", async () => {
-  const removed: string[] = [];
-  const db = createClient("https://abc.supabase.co", "secret", {
-    global: {
-      fetch: async (input, init) => {
-        const { pathname } = new URL(String(input));
-        const body = String(init?.body ?? "");
-        if (pathname.includes("/object/list/")) return Response.json(JSON.parse(body).search === "w" ? [{ name: "w-1.mp3" }] : []);
-        if (pathname.startsWith("/storage/") && init?.method === "DELETE") removed.push(...JSON.parse(body).prefixes);
-        return Response.json([]);
-      },
-    },
-  });
-  await supabaseRepository(db, "me").deleteWord("w");
-  expect(removed).toEqual(["words/me/w-1.mp3"]);
+  expect(new Set(names).size).toBe(3);
 });
 
 it("이미 지워진 계정을 지우는 것은 성공으로 본다", async () => {

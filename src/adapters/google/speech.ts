@@ -3,19 +3,19 @@ import { z } from "zod";
 import { AppError } from "@/core/errors";
 import { SPEECH_LANG } from "@/core/lang";
 import type { WordSpeech } from "@/core/ports";
+import { voiceName } from "@/core/voices";
 
 const Reply = z.object({ audioContent: z.string() });
 
 /** Google Cloud Text-to-Speech. MP3를 돌려준다. */
-export const googleSpeech = (key: string, voice: string): WordSpeech => ({
-  voice,
-  synthesize: async (text) => {
+export const googleSpeech = (key: string): WordSpeech => ({
+  synthesize: async (text, voice) => {
     let body: unknown;
     try {
       const res = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
-        body: JSON.stringify({ input: { text }, voice: { languageCode: SPEECH_LANG, name: voice }, audioConfig: { audioEncoding: "MP3" } }),
+        body: JSON.stringify({ input: { text }, voice: { languageCode: SPEECH_LANG, name: voiceName(voice) }, audioConfig: { audioEncoding: "MP3" } }),
         signal: AbortSignal.timeout(15_000),
       });
       if (res.status === 429) throw new AppError("rate_limited", "Google TTS 429");
