@@ -2,14 +2,14 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { applyTheme, isTheme, SETTINGS_KEY, type Theme } from "@/core/theme";
-import { CLOUD_VOICES, type CloudVoice, isCloudVoice } from "@/core/voices";
+import { CLOUD_VOICES } from "@/core/voices";
 
-export const WORD_VOICES = ["device", "cloud"] as const;
-/** 단어를 읽는 소리. 기기 내장 음성이거나, 서버가 만들어 저장한 음성 */
+export const WORD_VOICES = ["device", ...CLOUD_VOICES] as const;
+/** 단어를 읽는 소리. 기기 내장 음성이거나, 서버가 만들어 저장한 클라우드 목소리 */
 export type WordVoice = (typeof WORD_VOICES)[number];
 
 /** 기기마다 따로 기억하는 설정. 새 설정은 여기에 기본값을 더하고 설정 화면에 줄을 하나 추가한다. */
-const DEFAULTS = { showHangul: true, theme: "system" as Theme, wordVoice: "device" as WordVoice, cloudVoice: CLOUD_VOICES[0].id as CloudVoice };
+const DEFAULTS = { showHangul: true, theme: "system" as Theme, wordVoice: "device" as WordVoice };
 export type Settings = typeof DEFAULTS;
 
 const KEY = SETTINGS_KEY;
@@ -23,7 +23,6 @@ function read(): Settings {
       showHangul: typeof saved?.showHangul === "boolean" ? saved.showHangul : DEFAULTS.showHangul,
       theme: isTheme(saved?.theme) ? saved.theme : DEFAULTS.theme,
       wordVoice: WORD_VOICES.find((v) => v === saved?.wordVoice) ?? DEFAULTS.wordVoice,
-      cloudVoice: isCloudVoice(saved?.cloudVoice) ? saved.cloudVoice : DEFAULTS.cloudVoice,
     };
   } catch {
     return DEFAULTS;

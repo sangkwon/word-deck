@@ -144,9 +144,9 @@ test("설정에서 클라우드 음성을 고르면 단어를 저장된 음성�
   expect(asked).toEqual([]);
 
   await page.getByRole("link", { name: "설정" }).click();
-  await page.getByRole("button", { name: "클라우드 음성" }).click();
+  await page.getByRole("button", { name: "클라우드 여성" }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "클라우드 음성" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "클라우드 여성" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "단어장", exact: true }).click();
   await listen.click();
   await expect.poll(() => asked).toEqual(["200 audio/wav"]);
@@ -155,18 +155,19 @@ test("설정에서 클라우드 음성을 고르면 단어를 저장된 음성�
   await page.waitForTimeout(300);
   expect(asked).toHaveLength(1);
 
-  // 목소리를 누르면 들려주고 기억한다. 받지 못하면 알린다.
+  // 누르면 들려주고 기억한다. 받지 못하면 알린다.
   await page.getByRole("link", { name: "설정" }).click();
+  const male = page.getByRole("button", { name: "클라우드 남성" });
+  await page.route("**/api/voice-sample", (r) => r.fulfill({ status: 502, json: { code: "unavailable" } }));
+  await male.click();
+  await expect(page.getByText("클라우드 음성을 받지 못했습니다.")).toBeVisible();
+  await page.unroute("**/api/voice-sample");
+  await page.reload();
+  await expect(male).toHaveAttribute("aria-pressed", "true");
   const heard = page.waitForResponse("**/api/voice-sample");
-  await page.getByRole("button", { name: "남성 3" }).click();
+  await male.click();
   expect((await heard).status()).toBe(200);
   await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
-  await page.route("**/api/voice-sample", (r) => r.fulfill({ status: 502, json: { code: "unavailable" } }));
-  await page.getByRole("button", { name: "여성 2" }).click();
-  await expect(page.getByText("이 목소리를 받지 못했습니다.")).toBeVisible();
-  await page.getByRole("button", { name: "남성 3" }).click();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "남성 3" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "단어장", exact: true }).click();
   await Promise.all([page.waitForRequest((r) => r.url().endsWith("/audio") && r.postDataJSON().voice === "Neural2-C"), listen.click()]);
 });
