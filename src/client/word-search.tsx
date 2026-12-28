@@ -6,21 +6,23 @@ import type { CachedLookup } from "@/core/ports";
 import { pronunciationOf } from "@/core/pronunciation-ko";
 import { detectInputLang, isKana, normalizeInput } from "@/core/text";
 import type { Candidate, Word, WordSource } from "@/core/types";
+import { newSenses, sameWord } from "@/core/words/senses";
 import { MAX_QUERY } from "@/core/words/validate";
 import { api, messageOf } from "./api";
 import { KanaPad } from "./kana-pad";
+import { filledSenses, Senses, SensesEditor } from "./senses";
 import { useSettings } from "./settings";
 import { speak } from "./sound";
 import { BackIcon, SpeakerIcon } from "./ui";
 import { useWords } from "./words-context";
 
-type Draft = Candidate & { source: WordSource };
+type Draft = Omit<Candidate, "meaningKo" | "pos"> & { source: WordSource };
 
 /** 찾지 못한 말을 직접 입력할 때의 시작값 */
 function blankDraft(query: string): Draft {
   const q = normalizeInput(query);
   const ko = detectInputLang(q) !== "study";
-  return { term: ko ? "" : q, reading: isKana(q) ? q : "", meaningKo: ko ? q : "", pos: "other", source: "manual" };
+  return { term: ko ? "" : q, reading: isKana(q) ? q : "", senses: [{ meaningKo: ko ? q : "", pos: "other" }], source: "manual" };
 }
 
 const PAD_KEY = "word-deck:kana-input";
@@ -46,7 +48,7 @@ type Props = { words: Word[]; onQuery: (q: string) => void; onAdded: (w: Word) =
 
 /** 찾는 칸 하나. 치는 동안에는 단어장 목록이 걸러지고, 제출하면 사전에서 찾아 바로 추가할 수 있다. */
 export function WordSearch({ words, onQuery, onAdded }: Props) {
-  const { add } = useWords();
+  const { add, edit: editWord } = useWords();
   const { showHangul } = useSettings();
   const [query, setQuery] = useState("");
   const [pad, setPad] = useState(padSetting.load);
@@ -65,7 +67,8 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
   });
 
   const looking = busy && !found && !draft;
-  const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading);
+  // 余り로 저장한 단어는 あまり로 찾아도 같은 단어다.
+  const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading) ?? words.find((w) => sameWord(w, c));
   const has = (c: Candidate) => saved(c) !== undefined;
   const reset = (message: string) => {
     request.current++;
@@ -112,7 +115,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
   const save = async (d: Draft) => {
     setBusy(true);
     try {
-      const word = await add(d);
+      const word = await add({ ...d, senses: filledSenses(d.senses) });
       change("");
       reset(`추가했습니다: ${word.term}, ${word.meaningKo}`);
       onAdded(word);
@@ -121,6 +124,18 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
       setHint(messageOf(e));
       setBusy(false);
     }
+  };
+
+  const addSenses = async (word: Word, c: Candidate) => {
+    setBusy(true);
+    try {
+      const more = newSenses(word, c);
+      await editWord(word.id, { senses: [...word.senses, ...more] });
+      setHint(`${word.term}에 뜻을 더했습니다: ${more.map((s) => s.meaningKo).join(" / ")}`);
+    } catch (e) {
+      setHint(messageOf(e));
+    }
+    setBusy(false);
   };
 
   const lookup = async (e: FormEvent) => {
@@ -139,6 +154,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
       const result = await api.lookup(asked);
       if (mine !== request.current) return;
       const n = result.candidates.length;
+      const first = n ? saved(result.candidates[0]) : undefined;
       setFound(result);
       if (!n) setDraft(blankDraft(asked));
       setHint(
@@ -146,8 +162,10 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           ? `‘${asked}’에 맞는 단어를 찾지 못했습니다. 철자를 확인하거나, 아래에 직접 입력해 추가하세요.`
           : n > 1
             ? "여러 단어를 찾았습니다. 추가할 단어를 고르세요."
-            : has(result.candidates[0])
-              ? "이미 단어장에 있는 단어입니다."
+            : first
+              ? newSenses(first, result.candidates[0]).length
+                ? "이미 단어장에 있는 단어입니다. 저장하지 않은 뜻이 더 있어요."
+                : "이미 단어장에 있는 단어입니다."
               : "맞으면 추가를 누르세요.",
       );
     } catch (err) {
@@ -228,36 +246,52 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
 
       {found && found.candidates.length > 0 && !draft && (
         <ul className="hits" aria-label="사전에서 찾은 단어">
-          {found.candidates.map((c) => (
-            <li key={`${c.term} ${c.reading}`}>
-              <div className="hit-word">
-                <span lang="ja" className="term">
-                  {c.term}
-                </span>
-                <span lang="ja">{c.reading}</span>
-                {showHangul && <span>{pronunciationOf(c)}</span>}
-                <span className="hit-meaning">{c.meaningKo}</span>
-                {c.note && <span className="hit-note">{c.note}</span>}
-              </div>
-              <div className="hit-actions">
-                <button type="button" className="icon" aria-label={`${c.term} 발음 듣기`} onClick={() => speak(c.reading)}>
-                  <SpeakerIcon />
-                </button>
-                {has(c) ? (
-                  <span className="added">{saved(c)?.hidden ? "감춘 단어" : "추가됨"}</span>
-                ) : (
-                  <>
-                    <button type="button" className="link" aria-label={`${c.term} 고치기`} disabled={busy} onClick={() => setDraft({ ...c, source: found.source })}>
-                      고치기
-                    </button>
-                    <button type="button" className="btn pill accent" aria-label={`${c.term} 추가`} disabled={busy} onClick={() => save({ ...c, source: found.source })}>
-                      추가
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
+          {found.candidates.map((c) => {
+            const mine = saved(c);
+            const spellings = [...new Set(c.senses.flatMap((s) => s.term ?? []))];
+            return (
+              <li key={`${c.term} ${c.reading}`}>
+                <div className="hit-word">
+                  <span lang="ja" className="term">
+                    {c.term}
+                  </span>
+                  {spellings.length > 0 && (
+                    <span lang="ja" className="hit-spelling">
+                      ({spellings.join(", ")})
+                    </span>
+                  )}
+                  <span lang="ja">{c.reading}</span>
+                  {showHangul && <span>{pronunciationOf(c)}</span>}
+                  <Senses senses={c.senses} />
+                  {c.note && <span className="hit-note">{c.note}</span>}
+                </div>
+                <div className="hit-actions">
+                  <button type="button" className="icon" aria-label={`${c.term} 발음 듣기`} onClick={() => speak(c.reading)}>
+                    <SpeakerIcon />
+                  </button>
+                  {mine ? (
+                    <>
+                      <span className="added">{mine.hidden ? "감춘 단어" : "이미 있음"}</span>
+                      {newSenses(mine, c).length > 0 && (
+                        <button type="button" className="btn pill accent" aria-label={`${mine.term}에 뜻 더하기`} disabled={busy} onClick={() => void addSenses(mine, c)}>
+                          뜻 더하기
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="link" aria-label={`${c.term} 고치기`} disabled={busy} onClick={() => setDraft({ ...c, source: found.source })}>
+                        고치기
+                      </button>
+                      <button type="button" className="btn pill accent" aria-label={`${c.term} 추가`} disabled={busy} onClick={() => save({ ...c, source: found.source })}>
+                        추가
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -273,7 +307,6 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
             [
               ["term", "일본어", "ja"],
               ["reading", "읽기", "ja"],
-              ["meaningKo", "뜻", "ko"],
             ] as const
           ).map(([key, label, lang]) => (
             <div key={key}>
@@ -281,6 +314,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
               <input id={`f-${key}`} lang={lang} autoComplete="off" value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
             </div>
           ))}
+          <SensesEditor id="f-sense" senses={draft.senses} onChange={(senses) => setDraft({ ...draft, senses })} />
           <button type="submit" className="btn pill accent" disabled={busy}>
             추가
           </button>

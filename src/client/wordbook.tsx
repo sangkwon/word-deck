@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { kanaToHangul, pronunciationOf } from "@/core/pronunciation-ko";
 import type { Word, WordEdit } from "@/core/types";
+import { meaningsOf } from "@/core/words/senses";
 import { toHiragana } from "@/core/text";
 import { searchWords } from "@/core/words/search";
-import { MAX_MEANING, MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
+import { MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
 import { useGuest } from "./account";
 import { messageOf } from "./api";
 import { GuestSearch } from "./guest-search";
+import { filledSenses, Senses, SensesEditor } from "./senses";
 import { useSettings } from "./settings";
 import { playExample, speak } from "./sound";
 import { BackIcon, HOME_EVENT, SpeakerIcon } from "./ui";
@@ -160,7 +162,7 @@ export function Wordbook({ words }: { words: Word[] }) {
                     <span className="reading">
                       <span lang="ja">{w.reading}</span> {showHangul && <span>{pronunciationOf(w)}</span>}
                     </span>
-                    <span className="meaning">{w.meaningKo}</span>
+                    <span className="meaning">{meaningsOf(w)}</span>
                     {!guest && (
                       <time dateTime={w.createdAt} title="추가한 날짜">
                         {addedOn(w.createdAt)}
@@ -207,8 +209,8 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
         <div lang="ja" className="detail-term" style={{ "--chars": [...word.term].length } as React.CSSProperties}>
           {word.term}
         </div>
-        <div className="detail-meaning">
-          <div>{word.meaningKo}</div>
+        <div className={word.senses.length > 1 ? "detail-meaning many" : "detail-meaning"}>
+          <Senses senses={word.senses} />
           <button type="button" className="btn pill white" onClick={() => speak(word.reading)}>
             <SpeakerIcon />
             발음 듣기
@@ -235,14 +237,13 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
 
 const autoHangul = (w: { term: string; reading: string }) => kanaToHangul(toHiragana(w.reading.trim()), w.term.trim());
 
-type Draft = Omit<WordEdit, "pronunciationKo"> & {
+type Draft = Omit<WordEdit, "pronunciationKo" | "meaningKo" | "pos"> & {
   /** 손대지 않았으면 null. 그동안은 읽기를 따라 바뀌는 자동 발음을 보여 준다. */
   pronunciation: string | null;
 };
 const FIELDS = [
   ["term", "일본어", "ja"],
   ["reading", "읽기", "ja"],
-  ["meaningKo", "뜻", "ko"],
 ] as const;
 
 /** 메모를 보여 주고, 단어의 내용을 고친다. */
@@ -260,7 +261,7 @@ function Notes({ word }: { word: Word }) {
     try {
       const typed = pronunciation?.trim() ?? "";
       // 자동 발음과 같으면 따로 저장하지 않는다.
-      await edit(word.id, { ...d, pronunciationKo: typed === autoHangul(d) ? "" : typed });
+      await edit(word.id, { ...d, senses: filledSenses(d.senses), pronunciationKo: typed === autoHangul(d) ? "" : typed });
       setDraft(null);
     } catch (e) {
       setMessage(messageOf(e));
@@ -288,9 +289,10 @@ function Notes({ word }: { word: Word }) {
         {FIELDS.map(([key, label, lang]) => (
           <div key={key}>
             <label htmlFor={`n-${key}`}>{label}</label>
-            <input id={`n-${key}`} lang={lang} autoComplete="off" maxLength={key === "meaningKo" ? MAX_MEANING : MAX_QUERY} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
+            <input id={`n-${key}`} lang={lang} autoComplete="off" maxLength={MAX_QUERY} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
           </div>
         ))}
+        <SensesEditor id="n-sense" senses={draft.senses} onChange={(senses) => setDraft({ ...draft, senses })} />
         <label htmlFor="n-pronunciation">한글 발음</label>
         <input id="n-pronunciation" autoComplete="off" maxLength={MAX_QUERY} placeholder={autoHangul(draft)} value={draft.pronunciation ?? autoHangul(draft)} onChange={(e) => setDraft({ ...draft, pronunciation: e.target.value })} />
         <label htmlFor="n-memo">메모</label>
@@ -333,7 +335,7 @@ function Notes({ word }: { word: Word }) {
           className="link"
           onClick={() => {
             setMessage("");
-            setDraft({ term: word.term, reading: word.reading, meaningKo: word.meaningKo, pronunciation: word.pronunciationKo || null, memo: word.memo });
+            setDraft({ term: word.term, reading: word.reading, senses: word.senses, pronunciation: word.pronunciationKo || null, memo: word.memo });
           }}
         >
           단어 고치기

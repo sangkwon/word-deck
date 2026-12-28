@@ -4,10 +4,10 @@ import { CONSENT_VERSION, type ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
 import { STUDY_LANG } from "@/core/lang";
 import type { Accounts, CachedLookup, Consents, MeteredService, Repository, UsageMeter } from "@/core/ports";
-import type { Example, ExamplesStatus, NewExample, Pos, Segment, Word, WordSource } from "@/core/types";
+import type { Example, ExamplesStatus, NewExample, Pos, Segment, Sense, Word, WordSource } from "@/core/types";
 
 const BUCKET = "example-audio";
-const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, examples_started_at, hidden_at, pronunciation_ko, memo, created_at";
+const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, senses, source, examples_status, examples_started_at, hidden_at, pronunciation_ko, memo, created_at";
 /** 예문 라우트의 maxDuration(120초)보다 길어야 한다. 이보다 오래된 시작 표시는 서버가 도중에 멈춘 것이다. */
 const MAKING_LIMIT = 150_000;
 const EXAMPLE_COLUMNS = "id, text, meaning_ko, segments, target_start, target_end, is_base_form, audio_path, created_at";
@@ -30,6 +30,7 @@ type WordRow = {
   reading: string;
   meaning_ko: string;
   pos: Pos;
+  senses: Sense[];
   source: WordSource;
   examples_status: Exclude<ExamplesStatus, "making">;
   examples_started_at: string | null;
@@ -58,6 +59,7 @@ const toWord = (r: WordRow): Word => ({
   reading: r.reading,
   meaningKo: r.meaning_ko,
   pos: r.pos,
+  senses: r.senses?.length ? r.senses : [{ meaningKo: r.meaning_ko, pos: r.pos }],
   source: r.source,
   examplesStatus: r.examples_started_at && Date.parse(r.examples_started_at) > Date.now() - MAKING_LIMIT ? "making" : r.examples_status,
   hidden: r.hidden_at !== null,
@@ -120,7 +122,7 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       const row = await run(
         db
           .from("words")
-          .insert({ user_id, lang: STUDY_LANG, term: w.term, reading: w.reading, meaning_ko: w.meaningKo, pos: w.pos, source: w.source })
+          .insert({ user_id, lang: STUDY_LANG, term: w.term, reading: w.reading, meaning_ko: w.meaningKo, pos: w.pos, senses: w.senses, source: w.source })
           .select(WORD_COLUMNS)
           .single()
           .overrideTypes<WordRow, { merge: false }>(),
@@ -137,8 +139,8 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
         db.from("words").update({ hidden_at: hidden ? new Date().toISOString() : null }).eq("id", id).eq("user_id", user_id),
       );
     },
-    async editWord(id, { term, reading, meaningKo, pronunciationKo, memo }, dropExamples) {
-      const change = { term, reading, meaning_ko: meaningKo, pronunciation_ko: pronunciationKo, memo };
+    async editWord(id, { term, reading, meaningKo, pos, senses, pronunciationKo, memo }, dropExamples) {
+      const change = { term, reading, meaning_ko: meaningKo, pos, senses, pronunciation_ko: pronunciationKo, memo };
       await run(
         db.from("words").update(dropExamples ? { ...change, examples_status: "pending" } : change).eq("id", id).eq("user_id", user_id),
       );
@@ -160,6 +162,7 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
               reading: w.reading,
               meaning_ko: w.meaningKo,
               pos: w.pos,
+              senses: w.senses,
               source: w.source,
               hidden_at: w.hidden ? new Date().toISOString() : null,
               pronunciation_ko: w.pronunciationKo,

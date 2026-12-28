@@ -7,6 +7,7 @@ import { speak } from "@/client/sound";
 import { EmptyNotice, SpeakerIcon } from "@/client/ui";
 import { WithWords } from "@/client/words-context";
 import { makeWordQuiz } from "@/core/quiz/quiz";
+import { meaningsOf } from "@/core/words/senses";
 import type { Word } from "@/core/types";
 
 type Mode = "text" | "sound";
@@ -85,6 +86,7 @@ function Quiz({ words, mode, setMode }: { words: Word[]; mode: Mode; setMode: (m
             ) : (
               <>
                 {q.correct ? "맞았습니다." : `정답은 ‘${word.meaningKo}’입니다.`}
+                {word.senses.length > 1 && ` 다른 뜻: ${meaningsOf({ senses: word.senses.slice(1) })}.`}
                 {q.last && ` ${q.total}문제 중 ${q.right}문제를 맞혔습니다.`}
               </>
             )}

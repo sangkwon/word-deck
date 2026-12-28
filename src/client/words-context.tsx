@@ -2,22 +2,24 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { guestWords } from "@/core/samples";
-import type { Candidate, Word, WordEdit, WordSource } from "@/core/types";
+import type { Word, WordEdit } from "@/core/types";
 import { useAccount, useGuest, useNeedsConsent } from "./account";
 import { api, ApiFailure, messageOf } from "./api";
 
 /** 다른 화면이나 새로고침 전에 시작한 예문이 끝났는지 묻는 간격(밀리초) */
 const CHECK_EVERY = 3_000;
 
+type NewWordInput = Parameters<typeof api.addWord>[0];
+
 type Store = {
   words: Word[] | null;
   error: string;
   reload: () => void;
-  add: (w: Candidate & { source: WordSource }) => Promise<Word>;
+  add: (w: NewWordInput) => Promise<Word>;
   remove: (id: string) => Promise<void>;
   setHidden: (id: string, hidden: boolean) => Promise<void>;
-  /** 일본어를 바꾸면 예문을 새로 만든다. */
-  edit: (id: string, edit: WordEdit) => Promise<void>;
+  /** 보낸 항목만 고친다. 일본어를 바꾸면 예문을 새로 만든다. */
+  edit: (id: string, edit: Partial<WordEdit>) => Promise<void>;
   /** 빈 메모를 AI로 채운다. 덧붙일 말이 없으면 빈 문자열 */
   makeMemo: (id: string) => Promise<string>;
   /** 메모를 만드는 중인 단어 */
