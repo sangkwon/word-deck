@@ -401,6 +401,42 @@ test("뜻이나 일본어를 가리고, 눌러서 답을 본다", async ({ page 
   await expect(page.locator(".words .covered")).toHaveCount(0);
 });
 
+test("순서를 섞고, 다시 누르거나 새로 고치면 원래 순서로 돌아온다", async ({ page }) => {
+  // 늘 같은 순서로 섞이게 한다.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto("/");
+  const terms = page.locator(".words .term");
+  await expect(terms).toHaveCount(5);
+  const [first, ...rest] = await terms.allTextContents();
+  const mixed = [...rest, first];
+  const toggle = page.getByRole("button", { name: "순서 섞기" });
+
+  await page.getByRole("button", { name: "뜻 가리기" }).click();
+  await page.locator(".words .row").first().click();
+  await expect(page.locator(".words .covered")).toHaveCount(4);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(terms).toHaveText(mixed);
+  await expect(page.locator(".words .covered")).toHaveCount(5);
+
+  // 답을 보거나 찾다가 돌아와도 섞은 순서가 그대로다.
+  await page.locator(".words .row").first().click();
+  await page.getByLabel("단어 찾기").fill("산책");
+  await expect(terms).toHaveCount(1);
+  await page.getByLabel("단어 찾기").fill("");
+  await expect(terms).toHaveText(mixed);
+
+  await toggle.click();
+  await expect(terms).toHaveText([first, ...rest]);
+  await toggle.click();
+  await expect(terms).toHaveText(mixed);
+  await page.reload();
+  await expect(terms).toHaveText([first, ...rest]);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
 test("단어장에서 뜻, 표기, 읽기로 찾는다", async ({ page }) => {
   await page.goto("/");
   const search = page.getByLabel("단어 찾기");
