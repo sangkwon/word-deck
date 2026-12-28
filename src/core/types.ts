@@ -3,15 +3,28 @@ export type Pos = (typeof POS)[number];
 
 export type WordSource = "krdict" | "gemini" | "manual";
 
+export type Sense = {
+  meaningKo: string;
+  pos: Pos;
+  /** 이 뜻일 때 흔히 쓰는 표기가 단어의 표기와 다르면 적는다. あまり의 '나머지'는 余り */
+  term?: string;
+};
+
 /** 사전이나 AI가 찾아 준, 아직 저장하지 않은 단어 */
 export type Candidate = {
   term: string;
   reading: string;
+  /** 대표 뜻과 그 품사. senses의 첫 번째와 같다. */
   meaningKo: string;
   pos: Pos;
+  /** 모든 뜻. 비어 있지 않다. */
+  senses: Sense[];
   /** 동음이의어를 고를 때 보여 줄 짧은 설명 */
   note?: string;
 };
+
+/** 다듬기 전의 후보. 뜻마다 따로 와도 된다. */
+export type RawCandidate = Omit<Candidate, "meaningKo" | "pos">;
 
 export type NewWord = Omit<Candidate, "note"> & { source: WordSource };
 
@@ -49,7 +62,7 @@ export type Word = NewWord & {
 
 export type WordNotes = Pick<Word, "pronunciationKo" | "memo">;
 /** 단어 화면에서 고칠 수 있는 것 */
-export type WordEdit = Pick<Word, "term" | "reading" | "meaningKo"> & WordNotes;
+export type WordEdit = Pick<Word, "term" | "reading" | "meaningKo" | "pos" | "senses"> & WordNotes;
 /** 파일로 내보내고 가져오는 단어 */
 export type PortableWord = NewWord & WordNotes & Pick<Word, "hidden" | "createdAt"> & { examples: NewExample[] };
 

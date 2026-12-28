@@ -47,17 +47,20 @@ export async function createExamples({ id }: Pick<Word, "id">, { repo, usage, ge
       return word.examples;
     }
     if (!generator) throw new AppError("not_configured");
-    const good = new Map<string, NewExample>();
-    for (let attempt = 0; attempt < 2 && good.size < EXAMPLES_PER_WORD; attempt++) {
+    // 뜻이 여럿이면 자리마다 뜻이 정해져 있다. 다시 만들 때는 빈 자리만 채운다.
+    const good: (NewExample | undefined)[] = Array(EXAMPLES_PER_WORD).fill(undefined);
+    for (let attempt = 0; attempt < 2 && good.includes(undefined); attempt++) {
       await usage.consume("gemini_text");
-      for (const raw of await generator.makeExamples(word, EXAMPLES_PER_WORD)) {
+      for (const [i, raw] of (await generator.makeExamples(word, EXAMPLES_PER_WORD)).entries()) {
         const ok = checkExample(raw, word.term);
+        const at = word.senses.length > 1 ? i : good.indexOf(undefined);
         if ("reason" in ok) console.warn(`예문 버림 (${ok.reason})`, raw.text.slice(0, 80));
-        else if (good.size < EXAMPLES_PER_WORD) good.set(ok.text, ok);
+        else if (at >= 0 && at < EXAMPLES_PER_WORD && !good[at] && good.every((e) => e?.text !== ok.text)) good[at] = ok;
       }
     }
-    if (!good.size) throw new AppError("unavailable", "예문을 만들지 못했습니다.");
-    return await repo.saveExamples(id, [...good.values()]);
+    const made = good.filter((e) => e !== undefined);
+    if (!made.length) throw new AppError("unavailable", "예문을 만들지 못했습니다.");
+    return await repo.saveExamples(id, made);
   } catch (e) {
     await repo.setExamplesStatus(id, "failed").catch(() => {});
     throw e;

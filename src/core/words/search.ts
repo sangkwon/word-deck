@@ -22,9 +22,9 @@ const searchKey = (s: string) =>
     .replace(/[가-힣]/g, (c) => c.normalize("NFD"))
     .replace(/[\u1161-\u11ff]/g, (c) => TYPED[c] ?? c);
 
-/** 표기, 읽기, 뜻 가운데 하나에 찾는 말이 들어 있는 단어. 찾는 말이 비면 전부 */
+/** 표기, 읽기, 모든 뜻 가운데 하나에 찾는 말이 들어 있는 단어. 찾는 말이 비면 전부 */
 export function searchWords(words: Word[], query: string): Word[] {
   const key = searchKey(query);
   if (!key) return words;
-  return words.filter((w) => [w.term, w.reading, w.meaningKo].some((s) => searchKey(s).includes(key)));
+  return words.filter((w) => [w.term, w.reading, ...w.senses.flatMap((s) => [s.meaningKo, s.term ?? ""])].some((s) => searchKey(s).includes(key)));
 }

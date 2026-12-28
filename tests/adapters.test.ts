@@ -31,7 +31,7 @@ describe("한국어기초사전", () => {
     );
     const found = cleanCandidates(parseSearch(xml, "배"));
     expect(found.map((c) => c.term)).toEqual(["腹", "船", "梨", "杯", "腹部", "お腹", "胃腸"]);
-    expect(found.every((c) => c.pos === "noun")).toBe(true);
+    expect(found.every((c) => c.pos === "noun" && c.senses.length === 1)).toBe(true);
   });
   it("결과가 없으면 빈 목록, 오류면 공통 오류", () => {
     expect(parseSearch(channel(), "없음")).toEqual([]);
@@ -84,7 +84,7 @@ describe("Gemini", () => {
       const gemini = fakeGemini((req) => {
         const { model, config } = req as { model: string; config: { abortSignal: AbortSignal } };
         asked.push(model.replace(/\d+$/, ""));
-        if (!model.startsWith("main")) return Promise.resolve({ text: '{"words":[{"term":"猫","reading":"ねこ","meaningKo":"고양이","pos":"noun","note":""}]}' });
+        if (!model.startsWith("main")) return Promise.resolve({ text: '{"words":[{"term":"猫","reading":"ねこ","senses":[{"meaningKo":"고양이","pos":"noun","term":"猫"}],"note":""}]}' });
         slow = config.abortSignal;
         return new Promise(() => {});
       });

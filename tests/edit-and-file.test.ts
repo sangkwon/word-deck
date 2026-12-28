@@ -14,6 +14,14 @@ describe("단어 고치기", () => {
     expect(saved).toMatchObject({ term: "切符", reading: "きっぷ", meaningKo: "승차권", examplesStatus: "ready" });
     expect(saved.examples).toHaveLength(1);
   });
+  it("뜻을 더하고, 예전 화면이 대표 뜻만 보내면 나머지 뜻은 그대로 둔다", async () => {
+    const { repo, word } = await ticket();
+    const more = { meaningKo: "승차권", pos: "noun" as const };
+    expect(await editWord(word.id, { senses: [...word.senses, more] }, repo)).toMatchObject({ meaningKo: "표", senses: [{ meaningKo: "표" }, more] });
+    expect(await editWord(word.id, { meaningKo: "티켓" }, repo)).toMatchObject({ meaningKo: "티켓", senses: [{ meaningKo: "티켓" }, more] });
+    // 파일에도 모든 뜻이 들어간다.
+    expect(readWordbookFile(wordbookFile(await repo.listWords()), []).fresh.find((w) => w.term === "切符")?.senses).toHaveLength(2);
+  });
   it("일본어를 고치면 예문을 지운다", async () => {
     const { repo, word } = await ticket();
     expect(await editWord(word.id, { term: "乗車券", reading: "じょうしゃけん" }, repo)).toMatchObject({ term: "乗車券", examples: [], examplesStatus: "pending" });

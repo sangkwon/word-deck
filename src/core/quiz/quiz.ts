@@ -1,5 +1,6 @@
 import { rubyParts, stripPunctuation, toHiragana, type RubyPart } from "../text";
 import type { Example, Word } from "../types";
+import { sensesOverlap } from "../words/senses";
 
 export const OPTIONS = 4;
 export const MAX_QUESTIONS = 10;
@@ -17,12 +18,12 @@ export function shuffle<T>(list: readonly T[], random: Random = Math.random): T[
   return a;
 }
 
-/** 답이 둘이 되는 보기는 뺀다: 뜻이나 표기가 같은 단어, 소리 문제에서는 읽기가 같은 단어(橋와 箸) */
+/** 답이 둘이 되는 보기는 뺀다: 뜻이 하나라도 겹치거나 표기가 같은 단어, 소리 문제에서는 읽기가 같은 단어(橋와 箸) */
 function pickOptions(word: Word, all: Word[], kind: "text" | "sound" | "blank", random: Random): Word[] | null {
   const options = [word];
   const pool = shuffle(all, random).sort((a, b) => Number(b.pos === word.pos) - Number(a.pos === word.pos));
   for (const w of pool) {
-    const clash = options.some((o) => o.meaningKo === w.meaningKo || o.term === w.term);
+    const clash = options.some((o) => sensesOverlap(o, w) || o.term === w.term);
     if (clash || (kind === "sound" && w.reading === word.reading)) continue;
     options.push(w);
     if (options.length === OPTIONS) return shuffle(options, random);

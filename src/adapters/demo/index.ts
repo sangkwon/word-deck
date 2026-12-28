@@ -89,7 +89,7 @@ export function memoryRepository(): Repository {
 export const unlimitedUsage: UsageMeter = { consume: async () => {} };
 
 export const demoGenerator: WordGenerator = {
-  findWords: async (q) => demoDictionary.map((d) => d.candidate).filter((c) => [c.term, c.reading, c.meaningKo].includes(q)),
+  findWords: async (q) => demoDictionary.map((d) => d.candidate).filter((c) => [c.term, c.reading, ...c.senses.map((s) => s.meaningKo)].includes(q)),
   makeExamples: async ({ term }) =>
     demoDictionary
       .filter((d) => d.candidate.term === term)

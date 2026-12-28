@@ -21,8 +21,21 @@ export async function lookupWord(rawQuery: string, { repo, usage, dictionary, ge
   if (from === "unknown") return NONE;
 
   const cached = await repo.getLookup(query);
-  if (cached) return cached;
+  if (cached) {
+    // 뜻을 하나만 담던 때의 결과에는 senses가 없다.
+    const old = cached.candidates.some((c) => !c.senses);
+    const usable = { ...cached, candidates: cleanCandidates(cached.candidates.map((c) => ({ ...c, senses: c.senses ?? [{ meaningKo: c.meaningKo, pos: c.pos }] }))) };
+    if (!old || cached.source !== "gemini") return usable;
+    // 생성 모델의 예전 결과에는 빠진 뜻이 있어 다시 찾는다. 지금 찾을 수 없으면 있던 것을 쓴다.
+    return search(query, from, { repo, usage, dictionary, generator }).then(
+      (found) => (found.candidates.length ? found : usable),
+      () => usable,
+    );
+  }
+  return search(query, from, { repo, usage, dictionary, generator });
+}
 
+async function search(query: string, from: "ko" | "study", { repo, usage, dictionary, generator }: Deps): Promise<CachedLookup> {
   let dictionaryFailed = false;
   if (from === "ko" && dictionary) {
     try {

@@ -4,7 +4,7 @@ import type { Example, Pos, Word } from "@/core/types";
 
 const example = (term: string, isBaseForm = true): Example => ({ id: term, text: term, meaningKo: "", segments: [], targetStart: 0, targetEnd: term.length, isBaseForm, hasAudio: false });
 const word = (term: string, reading: string, meaningKo: string, pos: Pos = "noun", examples = [example(term)]): Word => ({
-  id: term, lang: "ja", term, reading, meaningKo, pos, source: "manual", examplesStatus: "ready", hidden: false, pronunciationKo: "", memo: "", createdAt: "", examples,
+  id: term, lang: "ja", term, reading, meaningKo, pos, senses: meaningKo.split(" / ").map((meaningKo) => ({ meaningKo, pos })), source: "manual", examplesStatus: "ready", hidden: false, pronunciationKo: "", memo: "", createdAt: "", examples,
 });
 const WORDS = [
   word("橋", "はし", "다리"), word("箸", "はし", "젓가락"), word("足", "あし", "다리"), word("猫", "ねこ", "고양이"),
@@ -20,6 +20,11 @@ describe("퀴즈 출제", () => {
         expect(options).toContain(word);
         expect(new Set(options.map((o) => o.meaningKo)).size).toBe(4);
       }
+  });
+  it("뜻이 하나라도 겹치는 단어는 보기로 함께 내지 않는다", () => {
+    const words = [word("あまり", "あまり", "별로, 그다지 / 너무, 지나치게", "adverb"), word("すぎる", "すぎる", "지나치게"), word("残り", "のこり", "나머지 (수량)"), ...WORDS.slice(3, 6)];
+    for (const quiz of many(() => makeWordQuiz(words, "text")))
+      for (const { options } of quiz) expect(options.filter((o) => ["あまり", "すぎる"].includes(o.term)).length).toBeLessThan(2);
   });
   it("소리 문제에는 소리가 같은 단어를 함께 내지 않는다", () => {
     for (const quiz of many(() => makeWordQuiz(WORDS, "sound")))

@@ -21,15 +21,16 @@ it("단어장의 모든 요청에 사용자 id가 들어간다", async () => {
   });
   const repo = supabaseRepository(db, "me");
   const example = { text: "塩", meaningKo: "소금", segments: [], targetStart: 0, targetEnd: 1, isBaseForm: true };
+  const senses = [{ meaningKo: "소금", pos: "noun" as const }];
   const calls: Record<Exclude<keyof typeof repo, "getLookup" | "saveLookup">, () => Promise<unknown>> = {
     listWords: () => repo.listWords(),
     getWord: () => repo.getWord("w"),
-    addWord: () => repo.addWord({ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", source: "manual" }),
+    addWord: () => repo.addWord({ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", senses, source: "manual" }),
     deleteWord: () => repo.deleteWord("w"),
     setHidden: () => repo.setHidden("w", true),
-    editWord: () => repo.editWord("w", { term: "塩", reading: "しお", meaningKo: "소금", pronunciationKo: "", memo: "" }, true),
+    editWord: () => repo.editWord("w", { term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", senses, pronunciationKo: "", memo: "" }, true),
     importWords: () =>
-      repo.importWords([{ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", source: "manual", hidden: false, pronunciationKo: "", memo: "", createdAt: "2026-12-27T00:00:00Z", examples: [example] }]),
+      repo.importWords([{ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", senses, source: "manual", hidden: false, pronunciationKo: "", memo: "", createdAt: "2026-12-27T00:00:00Z", examples: [example] }]),
     fillMemo: () => repo.fillMemo("w", "메모"),
     saveExamples: () => repo.saveExamples("w", [example]),
     startExamples: () => repo.startExamples("w"),
@@ -106,6 +107,13 @@ it("예문을 만드는 중이면 다시 시작하지 않고, 멈춘 지 오래�
   expect(await start([])).toBe(false);
   const limit = /^\(examples_started_at\.is\.null,examples_started_at\.lt\.(.+)\)$/.exec(filter)?.[1];
   expect(Math.abs(Date.now() - 150_000 - Date.parse(limit!))).toBeLessThan(5000);
+});
+
+it("뜻 칸이 생기기 전에 저장한 단어는 하나뿐인 뜻을 갖는다", async () => {
+  const read = async (senses: unknown) => (await supabaseRepository(fakeDb(() => [{ meaning_ko: "소금", pos: "noun", senses, hidden_at: null }]).db, "me").listWords())[0].senses;
+  expect(await read([])).toEqual([{ meaningKo: "소금", pos: "noun" }]);
+  const two = [{ meaningKo: "소금", pos: "noun" }, { meaningKo: "소금기", pos: "noun" }];
+  expect(await read(two)).toEqual(two);
 });
 
 it("남의 단어에는 퀴즈 기록을 남기지 못한다", async () => {

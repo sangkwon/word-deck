@@ -16,11 +16,12 @@ const isText = (v: unknown, max: number): v is string => typeof v === "string" &
 /** 단어장 전체를 파일 내용으로 만든다. 예문 음성과 퀴즈 기록은 넣지 않는다. */
 export function wordbookFile(words: Word[], now = new Date()): string {
   const list = words.map(
-    ({ term, reading, meaningKo, pos, source, hidden, pronunciationKo, memo, createdAt, examples }): PortableWord => ({
+    ({ term, reading, meaningKo, pos, senses, source, hidden, pronunciationKo, memo, createdAt, examples }): PortableWord => ({
       term,
       reading,
       meaningKo,
       pos,
+      senses,
       source,
       hidden,
       pronunciationKo,

@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { AppError } from "@/core/errors";
 import { isKana } from "@/core/text";
-import type { Candidate, Pos } from "@/core/types";
+import type { Pos, RawCandidate } from "@/core/types";
 
 const JAPANESE = "일본어";
 const POS_MAP: Record<string, Pos> = { 명사: "noun", 의존명사: "noun", 동사: "verb", 형용사: "adjective", 부사: "adverb" };
@@ -30,7 +30,7 @@ export function parseTransWord(s: string): { term: string; reading: string }[] {
     });
 }
 
-export function parseSearch(xml: string, query: string): Candidate[] {
+export function parseSearch(xml: string, query: string): RawCandidate[] {
   const doc = parser.parse(xml);
   if (doc.error) {
     const code = String(doc.error.error_code ?? "");
@@ -44,7 +44,7 @@ export function parseSearch(xml: string, query: string): Candidate[] {
         (s.translation ?? [])
           .filter((t) => t.trans_lang === JAPANESE && t.trans_word)
           .flatMap((t) => parseTransWord(t.trans_word!))
-          .map((w): Candidate => ({ ...w, meaningKo: query, pos: POS_MAP[(i.pos ?? "").replace(/\s/g, "")] ?? "other", note: s.definition })),
+          .map((w): RawCandidate => ({ ...w, senses: [{ meaningKo: query, pos: POS_MAP[(i.pos ?? "").replace(/\s/g, "")] ?? "other" }], note: s.definition })),
       ),
     );
   // 뜻마다 대표 대역어를 먼저, 나머지는 뒤에 둔다.

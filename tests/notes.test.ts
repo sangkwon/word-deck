@@ -63,7 +63,7 @@ describe("메모", () => {
 
   const setup = async (memo = "") => {
     const repo = memoryRepository();
-    const word = await repo.addWord({ term: "病院", reading: "びょういん", meaningKo: "병원", pos: "noun", source: "manual" });
+    const word = await repo.addWord({ term: "病院", reading: "びょういん", meaningKo: "병원", pos: "noun", senses: [{ meaningKo: "병원", pos: "noun" }], source: "manual" });
     if (memo) await repo.editWord(word.id, { ...word, memo }, false);
     return { repo, word: (await repo.getWord(word.id))! };
   };

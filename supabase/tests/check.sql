@@ -19,6 +19,12 @@ begin
     assert false, 'user_id가 비어 있을 때 중복이 막히지 않음';
   exception when unique_violation then null;
   end;
+  assert (select senses = '[]' from words where id = w), '뜻 목록의 기본값이 빈 배열이 아님';
+  begin
+    update words set senses = '{}' where id = w;
+    assert false, '배열이 아닌 뜻 목록이 저장됨';
+  exception when check_violation then null;
+  end;
   insert into examples (word_id, text, meaning_ko, segments, target_start, target_end, is_base_form)
     values (w, '塩です。', '소금입니다.', '[]', 0, 1, true) returning id into e;
   insert into quiz_attempts (kind, word_id, example_id, chosen_word_id, correct) values ('blank', w, e, w, true);

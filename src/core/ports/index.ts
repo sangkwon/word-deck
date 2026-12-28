@@ -1,18 +1,18 @@
 import type { ConsentKind } from "../consent";
-import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, PortableWord, WordEdit, WordSource } from "../types";
+import type { Candidate, Example, NewExample, NewWord, QuizAttempt, RawCandidate, Segment, Word, ExamplesStatus, PortableWord, WordEdit, WordSource } from "../types";
 
 /** 한국어로 찾는 사전 */
 export interface Dictionary {
-  search(query: string): Promise<Candidate[]>;
+  search(query: string): Promise<RawCandidate[]>;
 }
 
 /** 사전에 없는 말을 찾고 예문을 만드는 생성 모델 */
 export interface WordGenerator {
-  findWords(query: string, from: "ko" | "study"): Promise<Candidate[]>;
-  /** 형식 검증 전의 예문을 돌려준다. 검증은 core가 한다. */
-  makeExamples(word: Pick<Word, "term" | "reading" | "meaningKo">, count: number): Promise<RawExample[]>;
+  findWords(query: string, from: "ko" | "study"): Promise<RawCandidate[]>;
+  /** 뜻이 여럿이면 앞의 뜻부터 하나씩, 그 순서대로 만든다. 형식 검증 전의 예문을 돌려준다. 검증은 core가 한다. */
+  makeExamples(word: Pick<Word, "term" | "reading" | "senses">, count: number): Promise<RawExample[]>;
   /** 함께 알아 두면 좋은 말을 적은 짧은 메모. 덧붙일 것이 없으면 빈 문자열 */
-  makeMemo(word: Pick<Word, "term" | "reading" | "meaningKo">): Promise<string>;
+  makeMemo(word: Pick<Word, "term" | "reading" | "senses">): Promise<string>;
 }
 
 export type RawExample = {

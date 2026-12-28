@@ -208,6 +208,46 @@ test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다",
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
 });
 
+test("한 단어의 여러 뜻을 한꺼번에 저장하고, 고치고, 빠진 뜻을 더한다", async ({ page }) => {
+  await page.goto("/");
+  const search = async () => {
+    await page.getByLabel("단어 찾기").fill("あまり");
+    await page.getByRole("button", { name: "사전 검색" }).click();
+  };
+  const hit = page.getByRole("list", { name: "사전에서 찾은 단어" }).getByRole("listitem");
+  await search();
+  await expect(hit).toHaveCount(1);
+  for (const text of ["(余り)", "부사", "별로, 그다지 (부정문에서)", "너무, 지나치게", "명사", "나머지"]) await expect(hit.getByText(text, { exact: true })).toBeVisible();
+  await hit.getByRole("button", { name: "あまり 추가" }).click();
+  await page.getByRole("button", { name: /^あまり あまり/ }).click();
+  const detail = page.getByLabel("선택한 단어");
+  await expect(detail.getByText("나머지", { exact: true })).toBeVisible();
+
+  // 뜻을 빼고, 다른 뜻을 대표로 올린다. 비워 둔 칸은 저장하지 않는다.
+  await detail.getByRole("button", { name: "단어 고치기" }).click();
+  await detail.getByRole("button", { name: "뜻 3 빼기" }).click();
+  await detail.getByRole("button", { name: "뜻 2 대표로" }).click();
+  await detail.getByRole("button", { name: "뜻 추가" }).click();
+  await detail.getByRole("button", { name: "저장" }).click();
+  await expect(detail.locator(".sense")).toHaveText(["1너무, 지나치게", "2별로, 그다지 (부정문에서)"]);
+
+  if (isPhone()) await page.getByRole("button", { name: "단어 목록" }).click();
+  await search();
+  await expect(page.getByText("저장하지 않은 뜻이 더 있어요.")).toBeVisible();
+  await page.getByRole("button", { name: "あまり에 뜻 더하기" }).click();
+  await expect(page.getByText("あまり에 뜻을 더했습니다: 나머지")).toBeVisible();
+  await expect(page.getByRole("button", { name: "あまり에 뜻 더하기" })).toHaveCount(0);
+  await expect(hit.getByText("이미 있음")).toBeVisible();
+  await expect(hit.getByRole("button", { name: "あまり 추가" })).toHaveCount(0);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /^あまり あまり/ }).click();
+  await expect(detail.locator(".sense")).toHaveCount(3);
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await page.getByRole("button", { name: "삭제하기" }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+});
+
 test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 남는다", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("단어 찾기").fill("창문");

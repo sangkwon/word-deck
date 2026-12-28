@@ -18,7 +18,7 @@ const ROWS: Row[] = [
   ["猫", "ねこ", "고양이", "noun", "동물", "猫が:ねこが|寝ています。:ねています", "고양이가 자고 있습니다."],
 ];
 
-const toCandidate = ([term, reading, meaningKo, pos, note]: Row): Candidate => ({ term, reading, meaningKo, pos, note });
+const toCandidate = ([term, reading, meaningKo, pos, note]: Row): Candidate => ({ term, reading, meaningKo, pos, senses: [{ meaningKo, pos }], note });
 
 const toExample = ([term, , , , , parts, meaningKo]: Row): NewExample => {
   const segments = parts.split("|").map((p) => ({ text: p.split(":")[0], reading: p.split(":")[1] }));
