@@ -8,15 +8,20 @@ import { SettingsBack } from "@/client/ui";
 import { WordbookFile } from "@/client/wordbook-file";
 import { CONTACT } from "@/core/consent";
 import { THEMES, type Theme } from "@/core/theme";
-import { CLOUD_VOICES, type CloudVoice } from "@/core/voices";
 
 const THEME_LABELS: Record<Theme, string> = { system: "기기 설정", light: "라이트", dark: "다크" };
-const VOICE_LABELS: Record<WordVoice, string> = { device: "기기 음성", cloud: "클라우드 음성" };
+const VOICE_LABELS: Record<WordVoice, string> = { device: "기기 음성", "Neural2-B": "클라우드 여성", "Neural2-C": "클라우드 남성" };
 
 export default function Page() {
   const settings = useSettings();
   const { account } = useAccount();
   const cloud = account?.cloudVoice ?? false;
+  const [voiceFailed, setVoiceFailed] = useState(false);
+  const pickVoice = async (wordVoice: WordVoice) => {
+    saveSettings({ wordVoice });
+    setVoiceFailed(false);
+    if (!(await playVoiceSample(wordVoice))) setVoiceFailed(true);
+  };
   return (
     <main className="pane settings">
       <div>
@@ -61,18 +66,18 @@ export default function Page() {
                 ? account.enabled && account.email === null
                   ? "로그인하면 클라우드 음성을 고를 수 있습니다."
                   : "클라우드 음성이 아직 연결되지 않아 기기 음성으로 읽습니다."
-                : "클라우드 음성은 모든 기기에서 소리가 같습니다."}
+                : "클라우드 음성은 모든 기기에서 같습니다."}
             </span>
           </span>
           <div className="modes" role="group" aria-labelledby="s-voice">
             {WORD_VOICES.map((v) => (
-              <button key={v} type="button" disabled={v === "cloud" && !cloud} aria-pressed={(cloud ? settings.wordVoice : "device") === v} onClick={() => saveSettings({ wordVoice: v })}>
+              <button key={v} type="button" disabled={v !== "device" && !cloud} aria-pressed={(cloud ? settings.wordVoice : "device") === v} onClick={() => void pickVoice(v)}>
                 {VOICE_LABELS[v]}
               </button>
             ))}
           </div>
+          {voiceFailed && <p role="alert">클라우드 음성을 받지 못했습니다. 잠시 뒤 화면을 새로 고쳐 주세요.</p>}
         </div>
-        {cloud && settings.wordVoice === "cloud" && <Voices current={settings.cloudVoice} />}
       </section>
       <WordbookFile />
       <AccountSection />
@@ -82,30 +87,5 @@ export default function Page() {
         문의 <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
       </p>
     </main>
-  );
-}
-
-function Voices({ current }: { current: CloudVoice }) {
-  const [failed, setFailed] = useState(false);
-  const pick = async (voice: CloudVoice) => {
-    saveSettings({ cloudVoice: voice });
-    setFailed(false);
-    if (!(await playVoiceSample(voice))) setFailed(true);
-  };
-  return (
-    <div className="setting voice-setting">
-      <span>
-        <span className="setting-name" id="s-cloud-voice">목소리</span>
-        <span className="setting-note">누르면 들려주고, 그 목소리로 바꿉니다.</span>
-      </span>
-      <div className="voices" role="group" aria-labelledby="s-cloud-voice">
-        {CLOUD_VOICES.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={current === id} onClick={() => void pick(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {failed && <p role="alert">이 목소리를 받지 못했습니다. 다른 목소리를 고르거나 잠시 뒤 화면을 새로 고쳐 주세요.</p>}
-    </div>
   );
 }
