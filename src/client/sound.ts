@@ -1,6 +1,7 @@
 import { SPEECH_LANG } from "@/core/lang";
 import { encodeWav } from "@/core/reading/wav";
 import { isSample } from "@/core/samples";
+import type { CloudVoice } from "@/core/voices";
 import type { Example, Word } from "@/core/types";
 import { api } from "./api";
 import { getSettings } from "./settings";
@@ -55,19 +56,18 @@ export function loadClip(exampleId: string): Promise<Clip> {
 
 const wordClips = new Map<string, Promise<string>>();
 
-/** 단어 음성의 주소. 읽기를 고치면 다시 받는다. 실패도 기억한다. */
-function loadWordClip({ id, reading }: Pick<Word, "id" | "reading">): Promise<string> {
-  const key = `${id}\n${reading}`;
+/** 클라우드 음성의 주소. 한 번 받은 것은 다시 받지 않는다. 실패도 기억한다. */
+function loadCloudClip(key: string, load: () => Promise<Blob>): Promise<string> {
   let url = wordClips.get(key);
   if (!url) {
-    url = api.wordAudio(id).then((blob) => URL.createObjectURL(blob));
+    url = load().then((blob) => URL.createObjectURL(blob));
     wordClips.set(key, url);
   }
   return url;
 }
 
-/** 음성 파일을 받아 튼다. 틀지 못하면 내장 음성으로 읽고 false를 돌려준다. */
-async function playFile(load: () => Promise<string>, text: string, rate: number): Promise<boolean> {
+/** 음성 파일을 받아 튼다. 틀지 못하면 text를 내장 음성으로 읽고 false를 돌려준다. */
+async function playFile(load: () => Promise<string>, text: string | null, rate: number): Promise<boolean> {
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   const p = unlockPlayer();
   const mine = ++turn;
@@ -81,16 +81,20 @@ async function playFile(load: () => Promise<string>, text: string, rate: number)
     await p.play();
     return true;
   } catch {
-    if (turn === mine) speak(text, rate);
+    if (turn === mine && text !== null) speak(text, rate);
     return false;
   }
 }
 
 /** 단어를 설정에서 고른 소리로 들려준다. 예시 단어는 저장된 음성이 없어 늘 내장 음성으로 읽는다. */
-export function playWord(word: Pick<Word, "id" | "reading">) {
-  if (getSettings().wordVoice === "device" || isSample(word.id)) speak(word.reading);
-  else void playFile(() => loadWordClip(word), word.reading, 1);
+export function playWord({ id, reading }: Pick<Word, "id" | "reading">) {
+  const { wordVoice, cloudVoice } = getSettings();
+  if (wordVoice === "device" || isSample(id)) speak(reading);
+  else void playFile(() => loadCloudClip(`${cloudVoice}\n${reading}`, () => api.wordAudio(id, cloudVoice)), reading, 1);
 }
+
+/** 목소리를 고를 때 들려준다. 내장 음성으로 대신하지 않고, 틀지 못하면 false를 돌려준다. */
+export const playVoiceSample = (voice: CloudVoice): Promise<boolean> => playFile(() => loadCloudClip(`${voice}\nsample`, () => api.voiceSample(voice)), null, 1);
 
 /** 예문을 들려준다. 음성 파일이 없으면 내장 음성으로 읽고 null을 돌려준다. */
 export async function playExample(e: Pick<Example, "id" | "text">, rate = 1): Promise<Clip | null> {

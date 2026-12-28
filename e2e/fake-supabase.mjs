@@ -109,8 +109,6 @@ createServer(async (req, res) => {
       if (req.method === "DELETE" && url.searchParams.get("user_id") === `eq.${user.id}`) cleared.add("words");
       // 진짜처럼, 사용자를 거르지 않으면 남의 단어까지 준다.
       return json(200, url.searchParams.get("user_id") === `eq.${owner.id}` ? [mine] : url.searchParams.get("user_id") === `eq.${newcomer.id}` ? [] : [mine, others]);
-    case "/storage/v1/object/list/example-audio":
-      return json(200, []);
     default:
       return json(404, { msg: `가짜 Supabase에 없는 주소: ${url.pathname}` });
   }

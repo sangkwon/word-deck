@@ -1,4 +1,5 @@
 import type { ConsentKind } from "../consent";
+import type { CloudVoice } from "../voices";
 import type { Candidate, Example, NewExample, NewWord, QuizAttempt, RawCandidate, Segment, Word, ExamplesStatus, PortableWord, WordEdit, WordSource } from "../types";
 
 /** 한국어로 찾는 사전 */
@@ -28,10 +29,9 @@ export interface SpeechSynthesizer {
   synthesize(text: string): Promise<Uint8Array>;
 }
 
-/** 단어 하나를 읽는 음성 */
-export interface WordSpeech extends SpeechSynthesizer {
-  /** 목소리 이름. 바꾸면 저장해 둔 음성을 쓰지 않고 새로 만든다. */
-  voice: string;
+/** 단어를 고른 목소리로 읽는 음성 */
+export interface WordSpeech {
+  synthesize(text: string, voice: CloudVoice): Promise<Uint8Array>;
 }
 
 export type AssessInput = {
@@ -90,9 +90,9 @@ export interface Repository {
   getExample(id: string): Promise<Example | null>;
   loadAudio(exampleId: string): Promise<Uint8Array | null>;
   saveAudio(exampleId: string, wav: Uint8Array): Promise<void>;
-  /** version은 무엇을 어떤 목소리로 읽었는지 나타낸다. 저장할 때와 다르면 null */
-  loadWordAudio(wordId: string, version: string): Promise<Uint8Array | null>;
-  saveWordAudio(wordId: string, version: string, audio: Uint8Array): Promise<void>;
+  /** 단어 음성은 사전 결과처럼 모든 사용자가 함께 쓴다. 누구의 단어인지는 남기지 않는다. */
+  loadWordAudio(reading: string, voice: CloudVoice): Promise<Uint8Array | null>;
+  saveWordAudio(reading: string, voice: CloudVoice, audio: Uint8Array): Promise<void>;
   /** 내 단어와 예문이 아니면 AppError("not_found") */
   addQuizAttempt(attempt: QuizAttempt): Promise<void>;
   addReadingAttempt(exampleId: string, result: AssessResult): Promise<void>;
