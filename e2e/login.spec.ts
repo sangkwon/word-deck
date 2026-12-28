@@ -295,6 +295,19 @@ test("첫 화면 맨 아래에서 약관과 처리방침을 연다", async ({ pa
   }
 });
 
+test("검색에는 첫 화면, 약관, 처리방침만 나온다", async ({ page, request }) => {
+  expect(await (await request.get("/robots.txt")).text()).not.toContain("Disallow");
+  for (const path of ["/", "/terms", "/privacy"]) {
+    const res = await page.goto(path);
+    expect(res?.headers()["x-robots-tag"], path).toBeUndefined();
+    await expect(page.locator('meta[name="robots"]'), path).toHaveCount(0);
+  }
+  for (const path of ["/quiz", "/blank", "/speak", "/settings", "/withdraw", "/api/account"]) {
+    expect((await request.get(path)).headers()["x-robots-tag"], path).toBe("noindex");
+  }
+  expect((await request.get("/auth/login", { maxRedirects: 0 })).headers()["x-robots-tag"]).toBe("noindex");
+});
+
 test("로그인하지 않으면 탈퇴 요청이 막힌다", async ({ page }) => {
   expect((await page.request.post("/api/account/withdrawal", { data: { confirm: true } })).status()).toBe(401);
   await page.goto("/withdraw");
