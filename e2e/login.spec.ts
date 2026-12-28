@@ -140,6 +140,12 @@ test.describe("가입 확인", () => {
 
     const start = page.getByRole("button", { name: "확인하고 시작하기" });
     await page.getByRole("checkbox", { name: /만 18세 이상/ }).check();
+    // 글을 읽고 돌아와도 체크한 것이 남는다.
+    await page.getByRole("link", { name: "이용약관" }).click();
+    await expect(page.getByRole("heading", { name: "이용약관", exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("checkbox", { name: /만 18세 이상/ })).toBeChecked();
+    await page.getByRole("checkbox", { name: /이용약관/ }).check();
     await page.getByRole("checkbox", { name: /처리방침/ }).check();
     await expect(start).toBeDisabled();
     await page.getByRole("checkbox", { name: /Google로 전달/ }).check();
@@ -217,6 +223,15 @@ test("가입 확인을 마치지 않아도 탈퇴할 수 있다", async ({ page,
   expect(await (await request.get(FAKE)).json()).toHaveLength(1);
 });
 
+test("첫 화면 맨 아래에서 약관과 처리방침을 연다", async ({ page }) => {
+  for (const name of ["이용약관", "개인정보 처리방침"]) {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "예시 단어 8개" })).toBeVisible();
+    await page.getByRole("contentinfo").getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+});
+
 test("로그인하지 않으면 탈퇴 요청이 막힌다", async ({ page }) => {
   expect((await page.request.post("/api/account/withdrawal", { data: { confirm: true } })).status()).toBe(401);
   await page.goto("/withdraw");
@@ -227,8 +242,10 @@ test("처리방침과 가입 확인 화면이 가로로 넘치지 않는다", as
   await request.get(`${FAKE}?as=newcomer`);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/privacy");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `처리방침 ${width}px`).toBeLessThanOrEqual(0);
+    for (const path of ["/privacy", "/terms", "/"]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${width}px`).toBeLessThanOrEqual(0);
+    }
   }
   await page.goto("/auth/login");
   await expect(page.getByRole("heading", { name: "시작하기 전에 확인해 주세요" })).toBeVisible();

@@ -96,7 +96,7 @@ export function GoogleButton() {
         Google로 로그인
       </a>
       <p>
-        만 18세 이상만 쓸 수 있습니다. <Link href="/privacy">개인정보 처리방침</Link>
+        만 18세 이상만 쓸 수 있습니다. <Link href="/terms">이용약관</Link> · <Link href="/privacy">개인정보 처리방침</Link>
       </p>
     </div>
   );

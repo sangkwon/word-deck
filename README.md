@@ -25,7 +25,7 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 
 ## 개인정보
 
-사용자에게 보여 주는 글은 앱의 `/privacy`(`src/app/privacy/page.tsx`)입니다. 저장하거나 밖으로 보내는 것을 바꾸면 그 글과 아래 내용을 고치고, `src/core/consent.ts`의 `CONSENT_VERSION`을 올려 다시 확인받습니다. 동의 화면의 내용도 `src/client/consent.tsx`에서 함께 고칩니다.
+사용자에게 보여 주는 글은 앱의 `/privacy`(`src/app/privacy/page.tsx`)이고, 이용약관은 `/terms`(`src/app/terms/page.tsx`)입니다. 둘 다 첫 화면 맨 아래에 링크가 있어야 합니다. 약관을 바꿀 때도 버전을 올립니다. 저장하거나 밖으로 보내는 것을 바꾸면 그 글과 아래 내용을 고치고, `src/core/consent.ts`의 `CONSENT_VERSION`을 올려 다시 확인받습니다. 동의 화면의 내용도 `src/client/consent.tsx`에서 함께 고칩니다.
 
 광고, 방문자 분석, 추적 코드를 넣지 않았습니다. 쿠키는 Google로 로그인할 때만 만들고, 로그인을 유지하는 데만 씁니다.
 

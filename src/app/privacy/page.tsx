@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONSENT_VERSION, CONTACT } from "@/core/consent";
+import { CONTACT, effectiveDate } from "@/core/consent";
 
 export const metadata: Metadata = { title: "개인정보 처리방침 - 일본어 단어장" };
 
 /** 저장하거나 밖으로 보내는 것을 바꾸면 이 글과 README를 고치고 CONSENT_VERSION을 올린다. */
 export default function Page() {
-  const [year, month, day] = CONSENT_VERSION.split("-").map(Number);
   return (
     <main className="pane doc">
       <h1>개인정보 처리방침</h1>
       <p>
-        일본어 단어장(word-deck) 운영자는 단어장을 제공하는 데 필요한 정보만 모읍니다. 광고, 방문자 분석, 추적 코드는 쓰지 않습니다. {year}년 {month}월 {day}일부터 적용합니다.
+        일본어 단어장(word-deck) 운영자는 단어장을 제공하는 데 필요한 정보만 모읍니다. 광고, 방문자 분석, 추적 코드는 쓰지 않습니다. {effectiveDate()}부터 적용합니다.
       </p>
 
       <h2>모으는 정보와 쓰는 곳</h2>
@@ -23,7 +22,7 @@ export default function Page() {
           <b>학습</b>: 추가한 단어, 발음, 메모, 예문과 예문 음성, 퀴즈 기록, 따라 읽기 결과(들린 소리 포함). 단어장과 퀴즈를 보여 주는 데 씁니다.
         </li>
         <li>
-          <b>확인과 동의</b>: 연령, 처리방침, Google 전달, 녹음에 동의한 시각과 그때의 버전. 동의했다는 기록으로 씁니다. 생년월일은 받지 않습니다.
+          <b>확인과 동의</b>: 연령, 이용약관, 처리방침, Google 전달, 녹음에 동의한 시각과 그때의 버전. 동의했다는 기록으로 씁니다. 생년월일은 받지 않습니다.
         </li>
         <li>
           <b>사전 검색어와 결과</b>: 같은 말을 다시 찾을 때 씁니다. 누가 찾았는지는 저장하지 않고 모든 사용자가 함께 씁니다.

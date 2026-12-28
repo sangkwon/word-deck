@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { AccountSection } from "@/client/account";
 import { saveSettings, useSettings } from "@/client/settings";
 import { SettingsBack } from "@/client/ui";
@@ -51,7 +50,7 @@ export default function Page() {
       <p className="settings-foot">
         화면과 단어 표시 설정은 이 기기에만 저장됩니다.
         <br />
-        <Link href="/privacy">개인정보 처리방침</Link> · 문의 <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        문의 <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
       </p>
     </main>
   );
