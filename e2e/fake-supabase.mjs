@@ -15,6 +15,10 @@ const deleted = [];
 let cleared = new Set();
 /** 다음 계정 삭제를 한 번 실패하게 한다. */
 let failNext = false;
+/** People API가 알려 줄 연령대. 비어 있으면 값이 없는 계정 */
+let ageRange = "";
+/** 마지막 로그인에서 요청한 권한 */
+let scopes = "";
 /** 코드마다 처음 받은 확인값(PKCE). 한 번 쓰면 지운다. */
 const codes = new Map();
 const refreshTokens = new Set();
@@ -48,6 +52,7 @@ createServer(async (req, res) => {
       // 새 사용자로 바꾸거나 되돌리고, 지운 계정을 알려 준다.
       user = url.searchParams.get("as") === "newcomer" ? newcomer : owner;
       cleared = new Set();
+      ageRange = url.searchParams.get("age") ?? "";
       failNext = url.searchParams.get("fail") === "1";
       consents = new Set(user === owner ? ["signup", "recording"] : []);
       return json(200, deleted.splice(0));
@@ -74,7 +79,12 @@ createServer(async (req, res) => {
     case "/rest/v1/examples":
       if (req.method === "DELETE" && url.searchParams.get("user_id") === `eq.${user.id}`) cleared.add(url.pathname.split("/").at(-1));
       return json(200, []);
+    case "/people":
+      // 권한을 요청하지 않았으면 진짜처럼 거절한다.
+      if (!scopes.includes("profile.agerange.read") || req.headers.authorization !== "Bearer google-token") return json(403, {});
+      return json(200, ageRange ? { ageRanges: [{ ageRange }] } : {});
     case "/auth/v1/authorize": {
+      scopes = url.searchParams.get("scopes") ?? "";
       const back = new URL(url.searchParams.get("redirect_to"));
       const code = randomUUID();
       codes.set(code, url.searchParams.get("code_challenge"));
@@ -89,7 +99,7 @@ createServer(async (req, res) => {
       codes.delete(body.auth_code);
       if (!challenge || createHash("sha256").update(body.code_verifier).digest("base64url") !== challenge) return json(400, { error_code: "flow_state_not_found", msg: "invalid flow state" });
       // 첫 토큰은 곧 끝나게 해서, 다음 요청에서 새로 받는지까지 본다.
-      return json(200, session(5));
+      return json(200, { ...session(5), provider_token: "google-token" });
     }
     case "/auth/v1/.well-known/jwks.json":
       return json(200, { keys: [{ ...publicKey.export({ format: "jwk" }), kid: "test", alg: "ES256", use: "sig", key_ops: ["verify"] }] });

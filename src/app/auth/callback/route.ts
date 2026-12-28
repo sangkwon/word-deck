@@ -1,4 +1,6 @@
+import { isMinor } from "@/adapters/google/age";
 import { goHome, requestAuth, signedInAccount } from "@/server/auth";
+import { decline } from "@/server/services";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +15,18 @@ export async function GET(req: Request) {
 
   const code = params.get("code");
   if (code) {
-    const { error } = await auth.auth.exchangeCodeForSession(code);
-    if (!error) return goHome(req);
+    const { data, error } = await auth.auth.exchangeCodeForSession(code);
+    if (!error) {
+      if (!(await isMinor(data.session.provider_token))) return goHome(req);
+      // 새 계정이면 지운다. 이미 쓰던 계정은 나이가 잘못 나왔을 수 있어 막기만 한다.
+      try {
+        await decline(data.user.id);
+      } catch (e) {
+        console.error("18세 미만 계정 정리 실패", e);
+      }
+      await auth.auth.signOut({ scope: "local" });
+      return goHome(req, "age");
+    }
     // 설치한 iPhone 앱은 이 주소를 두 번 부를 수 있다. 앞에서 로그인됐으면 그대로 둔다.
     if (await signedInAccount(auth).catch(() => null)) return goHome(req);
     console.error("로그인 실패", error);

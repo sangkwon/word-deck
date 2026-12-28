@@ -32,7 +32,7 @@ export async function signedInAccount(auth: SupabaseClient): Promise<Account | n
 }
 
 /** 로그인 결과를 첫 화면에 알리며 돌려보낸다. 쿠키가 담기므로 저장하지 못하게 한다. */
-export const goHome = (req: Request, problem?: "denied" | "failed") =>
+export const goHome = (req: Request, problem?: "denied" | "failed" | "age") =>
   new Response(null, {
     status: 303,
     headers: { Location: new URL(problem ? `/?login=${problem}` : "/", req.url).href, "Cache-Control": "private, no-store" },

@@ -24,7 +24,7 @@ export default defineConfig({
     {
       command: `npx next start -p ${LOGIN_PORT}`,
       port: LOGIN_PORT,
-      env: { WORD_DECK_DEMO: "", SUPABASE_URL: `http://localhost:${FAKE_SUPABASE_PORT}`, SUPABASE_SECRET_KEY: "test-secret", SUPABASE_PUBLISHABLE_KEY: "test-publishable" },
+      env: { WORD_DECK_DEMO: "", SUPABASE_URL: `http://localhost:${FAKE_SUPABASE_PORT}`, SUPABASE_SECRET_KEY: "test-secret", SUPABASE_PUBLISHABLE_KEY: "test-publishable", NODE_OPTIONS: "--import ./e2e/fake-google.mjs" },
       reuseExistingServer: false,
     },
   ],
