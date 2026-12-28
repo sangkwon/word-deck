@@ -7,10 +7,10 @@ import { CONSENT_ITEMS, type ConsentItem } from "@/core/consent";
 import { useAccount, useNeedsConsent } from "./account";
 import { messageOf } from "./api";
 
-/** 로그인한 뒤 가입 확인을 마칠 때까지 다른 화면 대신 보인다. 처리방침은 읽을 수 있게 둔다. */
+/** 로그인한 뒤 가입 확인을 마칠 때까지 다른 화면 대신 보인다. 처리방침과 탈퇴는 열어 둔다. */
 export function ConsentGate({ children }: { children: ReactNode }) {
   const path = usePathname();
-  return useNeedsConsent() && path !== "/privacy" ? <ConsentForm /> : children;
+  return useNeedsConsent() && path !== "/privacy" && path !== "/withdraw" ? <ConsentForm /> : children;
 }
 
 function ConsentForm() {
@@ -93,7 +93,7 @@ function ConsentForm() {
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
-        <p className="setting-note">동의하지 않고 나가면 로그아웃하고, 방금 만든 계정을 지웁니다. 이미 쓰던 계정과 단어는 지우지 않습니다.</p>
+        <p className="setting-note">동의하지 않고 나가면 로그아웃하고, 방금 만든 계정을 지웁니다. 이미 쓰던 계정과 단어는 지우지 않으니, 지우려면 <Link href="/withdraw">탈퇴</Link>해 주세요.</p>
       </form>
     </main>
   );

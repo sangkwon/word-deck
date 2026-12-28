@@ -11,6 +11,10 @@ const newcomer = { ...owner, id: "44444444-4444-4444-8444-444444444444", email: 
 let user = owner;
 let consents = new Set(["signup", "recording"]);
 const deleted = [];
+/** 탈퇴한 사용자가 지운 표 */
+let cleared = new Set();
+/** 다음 계정 삭제를 한 번 실패하게 한다. */
+let failNext = false;
 /** 코드마다 처음 받은 확인값(PKCE). 한 번 쓰면 지운다. */
 const codes = new Map();
 const refreshTokens = new Set();
@@ -43,6 +47,8 @@ createServer(async (req, res) => {
     case "/test/user":
       // 새 사용자로 바꾸거나 되돌리고, 지운 계정을 알려 준다.
       user = url.searchParams.get("as") === "newcomer" ? newcomer : owner;
+      cleared = new Set();
+      failNext = url.searchParams.get("fail") === "1";
       consents = new Set(user === owner ? ["signup", "recording"] : []);
       return json(200, deleted.splice(0));
     case "/rest/v1/consents": {
@@ -50,9 +56,24 @@ createServer(async (req, res) => {
       if (req.method === "DELETE") consents.delete(url.searchParams.get("kind").replace("eq.", ""));
       return json(200, [...consents].map((kind) => ({ kind })));
     }
-    case `/auth/v1/admin/users/${newcomer.id}`:
-      if (req.method === "DELETE") deleted.push(newcomer.id);
+    case `/auth/v1/admin/users/${owner.id}`:
+    case `/auth/v1/admin/users/${newcomer.id}`: {
+      const id = url.pathname.split("/").at(-1);
+      if (req.method !== "DELETE") return json(200, { ...user, id });
+      if (failNext) {
+        failNext = false;
+        return json(500, { error_code: "unexpected_failure", msg: "Database error deleting user" });
+      }
+      // 진짜처럼, 단어와 기록이 남아 있으면 계정을 지울 수 없다.
+      if (id === owner.id && !["quiz_attempts", "reading_attempts", "examples", "words"].every((t) => cleared.has(t))) return json(500, { error_code: "unexpected_failure", msg: "Database error deleting user" });
+      deleted.push(id);
       return json(200, {});
+    }
+    case "/rest/v1/quiz_attempts":
+    case "/rest/v1/reading_attempts":
+    case "/rest/v1/examples":
+      if (req.method === "DELETE" && url.searchParams.get("user_id") === `eq.${user.id}`) cleared.add(url.pathname.split("/").at(-1));
+      return json(200, []);
     case "/auth/v1/authorize": {
       const back = new URL(url.searchParams.get("redirect_to"));
       const code = randomUUID();
@@ -75,6 +96,7 @@ createServer(async (req, res) => {
     case "/auth/v1/logout":
       return res.writeHead(204).end();
     case "/rest/v1/words":
+      if (req.method === "DELETE" && url.searchParams.get("user_id") === `eq.${user.id}`) cleared.add("words");
       // 진짜처럼, 사용자를 거르지 않으면 남의 단어까지 준다.
       return json(200, url.searchParams.get("user_id") === `eq.${owner.id}` ? [mine] : url.searchParams.get("user_id") === `eq.${newcomer.id}` ? [] : [mine, others]);
     default:

@@ -224,6 +224,10 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       await run(db.from("examples").update({ audio_path }).eq("id", exampleId).eq("user_id", user_id));
     },
     async addQuizAttempt(a) {
+      // 비밀 키는 남의 단어에도 기록을 붙일 수 있으므로, 내 것인지 먼저 본다.
+      const ids = [...new Set([a.wordId, a.chosenWordId])];
+      const owned = await run(db.from("words").select("id").in("id", ids).eq("user_id", user_id));
+      if (owned?.length !== ids.length || (a.exampleId && !(await this.getExample(a.exampleId)))) throw new AppError("not_found");
       await run(
         db.from("quiz_attempts").insert({ user_id, kind: a.kind, word_id: a.wordId, example_id: a.exampleId, chosen_word_id: a.chosenWordId, correct: a.correct }),
       );
@@ -237,6 +241,17 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
     },
     async saveLookup(query, { candidates, source }) {
       await run(db.from("lookup_cache").upsert({ lang: STUDY_LANG, query, candidates, source }));
+    },
+    async deleteEverything() {
+      // 행을 먼저 지우면 파일 이름을 잃는다. 파일을 지운 뒤에 행을 지운다.
+      for (;;) {
+        const rows = await run(db.from("examples").select("id, audio_path").eq("user_id", user_id).not("audio_path", "is", null).limit(100));
+        if (!rows?.length) break;
+        const { error } = await db.storage.from(BUCKET).remove(rows.map((r) => r.audio_path as string));
+        if (error) throw new AppError("db_unavailable", error.message, { cause: error });
+        await run(db.from("examples").update({ audio_path: null }).in("id", rows.map((r) => r.id)).eq("user_id", user_id));
+      }
+      for (const table of ["quiz_attempts", "reading_attempts", "examples", "words"]) await run(db.from(table).delete().eq("user_id", user_id));
     },
   };
 }
@@ -257,7 +272,7 @@ export const supabaseConsents = (db: SupabaseClient): Consents => ({
 export const supabaseAccounts = (db: SupabaseClient): Accounts => ({
   async delete(userId) {
     const { error } = await db.auth.admin.deleteUser(userId);
-    if (error) throw new AppError("unavailable", error.message, { cause: error });
+    if (error && error.code !== "user_not_found") throw new AppError("unavailable", error.message, { cause: error });
   },
 });
 

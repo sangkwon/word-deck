@@ -178,6 +178,51 @@ test("이미 쓰던 계정은 동의하지 않아도 지우지 않는다", async
   expect(await (await request.get(FAKE)).json()).toHaveLength(0);
 });
 
+test("탈퇴하면 데이터와 계정을 지우고 로그아웃한다", async ({ page, context, request }) => {
+  await request.get(`${FAKE}?fail=1`);
+  await page.goto("/auth/login");
+  await expect(page.getByRole("heading", { name: "내 단어 1개" })).toBeVisible();
+  // 확인하지 않은 요청은 아무것도 지우지 않는다.
+  expect((await page.request.post("/api/account/withdrawal", { data: {} })).status()).toBe(400);
+
+  await page.getByRole("link", { name: "설정" }).click();
+  await page.getByRole("link", { name: "탈퇴하기" }).click();
+  await expect(page.getByRole("heading", { name: "탈퇴", exact: true })).toBeVisible();
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `탈퇴 ${width}px`).toBeLessThanOrEqual(0);
+  }
+  const submit = page.getByRole("button", { name: "탈퇴하고 모두 지우기" });
+  await expect(submit).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  // 중간에 실패하면 알리고, 다시 눌러 마칠 수 있다.
+  await submit.click();
+  await expect(page.getByText("탈퇴가 끝나지 않았습니다.")).toBeVisible();
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "탈퇴했습니다" })).toBeVisible();
+  expect(await context.cookies()).toHaveLength(0);
+  await page.getByRole("link", { name: "첫 화면으로" }).click();
+  await expect(page.getByRole("heading", { name: "예시 단어 8개" })).toBeVisible();
+  expect(await (await request.get(FAKE)).json()).toEqual(["11111111-1111-4111-8111-111111111111"]);
+});
+
+test("가입 확인을 마치지 않아도 탈퇴할 수 있다", async ({ page, request }) => {
+  await request.get(`${FAKE}?as=newcomer`);
+  await page.goto("/auth/login");
+  await page.getByRole("link", { name: "탈퇴", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "탈퇴", exact: true })).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "탈퇴하고 모두 지우기" }).click();
+  await expect(page.getByRole("heading", { name: "탈퇴했습니다" })).toBeVisible();
+  expect(await (await request.get(FAKE)).json()).toHaveLength(1);
+});
+
+test("로그인하지 않으면 탈퇴 요청이 막힌다", async ({ page }) => {
+  expect((await page.request.post("/api/account/withdrawal", { data: { confirm: true } })).status()).toBe(401);
+  await page.goto("/withdraw");
+  await expect(page.getByText("로그인한 뒤에 탈퇴할 수 있습니다.")).toBeVisible();
+});
+
 test("처리방침과 가입 확인 화면이 가로로 넘치지 않는다", async ({ page, request }) => {
   await request.get(`${FAKE}?as=newcomer`);
   for (const width of [320, 390, 1280]) {

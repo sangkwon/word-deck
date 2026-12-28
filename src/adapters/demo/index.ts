@@ -73,6 +73,10 @@ export function memoryRepository(): Repository {
     addReadingAttempt: async () => {},
     getLookup: async (q) => lookups.get(q) ?? null,
     saveLookup: async (q, l) => void lookups.set(q, l),
+    deleteEverything: async () => {
+      words.clear();
+      audio.clear();
+    },
   };
 }
 
