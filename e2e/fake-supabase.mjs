@@ -5,7 +5,12 @@ import { createServer } from "node:http";
 const port = Number(process.argv[2]);
 const origin = `http://localhost:${port}`;
 const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-const user = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated", role: "authenticated", email: "tester@example.com", app_metadata: {}, user_metadata: {} };
+/** 이미 쓰던 사용자와, 가입 확인을 아직 하지 않은 새 사용자. /test/user로 바꾼다. */
+const owner = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated", role: "authenticated", email: "tester@example.com", app_metadata: {}, user_metadata: {} };
+const newcomer = { ...owner, id: "44444444-4444-4444-8444-444444444444", email: "newcomer@example.com" };
+let user = owner;
+let consents = new Set(["signup", "recording"]);
+const deleted = [];
 /** 코드마다 처음 받은 확인값(PKCE). 한 번 쓰면 지운다. */
 const codes = new Map();
 const refreshTokens = new Set();
@@ -35,6 +40,19 @@ createServer(async (req, res) => {
   switch (url.pathname) {
     case "/":
       return res.end("ok");
+    case "/test/user":
+      // 새 사용자로 바꾸거나 되돌리고, 지운 계정을 알려 준다.
+      user = url.searchParams.get("as") === "newcomer" ? newcomer : owner;
+      consents = new Set(user === owner ? ["signup", "recording"] : []);
+      return json(200, deleted.splice(0));
+    case "/rest/v1/consents": {
+      if (req.method === "POST") consents.add(JSON.parse(text).kind);
+      if (req.method === "DELETE") consents.delete(url.searchParams.get("kind").replace("eq.", ""));
+      return json(200, [...consents].map((kind) => ({ kind })));
+    }
+    case `/auth/v1/admin/users/${newcomer.id}`:
+      if (req.method === "DELETE") deleted.push(newcomer.id);
+      return json(200, {});
     case "/auth/v1/authorize": {
       const back = new URL(url.searchParams.get("redirect_to"));
       const code = randomUUID();
@@ -58,7 +76,7 @@ createServer(async (req, res) => {
       return res.writeHead(204).end();
     case "/rest/v1/words":
       // 진짜처럼, 사용자를 거르지 않으면 남의 단어까지 준다.
-      return json(200, url.searchParams.get("user_id") === `eq.${user.id}` ? [mine] : [mine, others]);
+      return json(200, url.searchParams.get("user_id") === `eq.${owner.id}` ? [mine] : url.searchParams.get("user_id") === `eq.${newcomer.id}` ? [] : [mine, others]);
     default:
       return json(404, { msg: `가짜 Supabase에 없는 주소: ${url.pathname}` });
   }

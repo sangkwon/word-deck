@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AccountStatus } from "@/core/types";
 import { api, messageOf } from "./api";
@@ -10,6 +11,10 @@ type Store = {
   error: string;
   reload: () => void;
   signOut: () => Promise<void>;
+  agree: () => Promise<void>;
+  decline: () => Promise<void>;
+  /** 녹음을 보내는 데 동의하거나 거둔다. */
+  setRecording: (on: boolean) => Promise<void>;
 };
 const Context = createContext<Store | null>(null);
 
@@ -27,7 +32,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     await api.signOut();
     setAccount((a) => a && { ...a, email: null });
   };
-  return <Context value={{ account, error, reload, signOut }}>{children}</Context>;
+  const agree = async () => {
+    await api.agree();
+    setAccount((a) => a && { ...a, agreed: true });
+  };
+  const decline = async () => {
+    await api.decline();
+    setAccount((a) => a && { ...a, email: null });
+  };
+  const setRecording = async (on: boolean) => {
+    await api.setRecording(on);
+    setAccount((a) => a && { ...a, recording: on });
+  };
+  return <Context value={{ account, error, reload, signOut, agree, decline, setRecording }}>{children}</Context>;
 }
 
 export function useAccount(): Store {
@@ -39,6 +56,12 @@ export function useAccount(): Store {
 const isGuest = (account: AccountStatus | null) => account !== null && account.enabled && account.email === null;
 /** 로그인하지 않고 예시 단어로 둘러보는 중인지 */
 export const useGuest = (): boolean => isGuest(useAccount().account);
+
+/** 로그인했지만 가입 확인을 아직 마치지 않았는지 */
+export const useNeedsConsent = (): boolean => {
+  const { account } = useAccount();
+  return account !== null && account.email !== null && !account.agreed;
+};
 
 /** 로그인하지 않았을 때만 보인다. 서버가 Google로 보내므로 Link를 쓰지 않는다. */
 export function LoginLink() {
@@ -52,15 +75,20 @@ export function LoginLink() {
 
 export function GoogleButton() {
   return (
-    <a href="/auth/login" className="btn google">
-      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
-        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-      </svg>
-      Google로 로그인
-    </a>
+    <div className="google-login">
+      <a href="/auth/login" className="btn google">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+        </svg>
+        Google로 로그인
+      </a>
+      <p>
+        만 18세 이상만 쓸 수 있습니다. <Link href="/privacy">개인정보 처리방침</Link>
+      </p>
+    </div>
   );
 }
 
@@ -91,16 +119,16 @@ export function LoginNotice() {
 
 /** 설정 화면의 계정 칸 */
 export function AccountSection() {
-  const { account, signOut } = useAccount();
+  const { account, signOut, setRecording } = useAccount();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!account?.enabled) return null;
 
-  const leave = async () => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError("");
     try {
-      await signOut();
+      await action();
     } catch (e) {
       setError(messageOf(e));
     }
@@ -119,11 +147,28 @@ export function AccountSection() {
             로그인
           </a>
         ) : (
-          <button type="button" className="btn pill outline" disabled={busy} onClick={() => void leave()}>
+          <button type="button" className="btn pill outline" disabled={busy} onClick={() => void run(signOut)}>
             로그아웃
           </button>
         )}
       </div>
+      {account.email !== null && (
+        <div className="setting">
+          <span>
+            <span className="setting-name">따라 읽기 녹음</span>
+            <span className="setting-note">{account.recording ? "녹음을 Google로 보내 발음을 확인하는 데 동의했습니다." : "녹음을 보내지 않습니다. 따라 읽기 화면에서 내용을 보고 동의할 수 있습니다."}</span>
+          </span>
+          {account.recording ? (
+            <button type="button" className="btn pill outline" disabled={busy} onClick={() => void run(() => setRecording(false))}>
+              동의 거두기
+            </button>
+          ) : (
+            <Link href="/speak" className="btn pill outline">
+              따라 읽기
+            </Link>
+          )}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
     </section>
   );

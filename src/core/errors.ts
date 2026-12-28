@@ -1,6 +1,8 @@
 export type AppErrorCode =
   | "invalid_input"
   | "login_required"
+  | "consent_required"
+  | "recording_consent_required"
   | "not_found"
   | "duplicate"
   | "not_configured"

@@ -1,3 +1,4 @@
+import { CONSENT_ITEMS, CONSENT_VERSION } from "@/core/consent";
 import type { AppErrorCode } from "@/core/errors";
 import type { AssessResult, CachedLookup } from "@/core/ports";
 import type { AccountStatus, Candidate, Example, PortableWord, QuizAttempt, Word, WordEdit, WordSource } from "@/core/types";
@@ -6,6 +7,8 @@ const MESSAGES: Record<AppErrorCode, string> = {
   invalid_input: "입력한 내용을 확인해 주세요.",
   bad_audio: "녹음을 읽지 못했습니다. 다시 녹음해 주세요.",
   login_required: "로그인이 풀렸습니다. 다시 로그인해 주세요.",
+  consent_required: "가입 확인이 필요합니다. 화면을 새로 고쳐 주세요.",
+  recording_consent_required: "녹음을 보내는 데 먼저 동의해 주세요. 화면을 새로 고치면 동의할 수 있습니다.",
   not_found: "이미 지워진 항목입니다. 화면을 새로 고쳐 주세요.",
   duplicate: "이미 단어장에 있는 단어입니다.",
   not_configured: "아직 연결되지 않은 기능입니다. 서버의 키 설정을 확인해 주세요.",
@@ -43,6 +46,11 @@ const post = (path: string, body?: unknown) =>
 export const api = {
   account: async (): Promise<AccountStatus> => (await send("account")).json(),
   signOut: async () => void (await send("account", { method: "DELETE" })),
+  agree: async () => void (await post("account/consent", { version: CONSENT_VERSION, ...Object.fromEntries(CONSENT_ITEMS.map((item) => [item, true])) })),
+  /** 동의하지 않고 나간다. 새 계정이면 지워진다. */
+  decline: async () => void (await send("account/consent", { method: "DELETE" })),
+  setRecording: async (on: boolean) =>
+    void (await send("account/recording", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, version: CONSENT_VERSION }) })),
   words: async (): Promise<Word[]> => (await send("words")).json(),
   lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
   addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),

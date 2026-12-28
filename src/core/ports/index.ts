@@ -1,3 +1,4 @@
+import type { ConsentKind } from "../consent";
 import type { Candidate, Example, NewExample, NewWord, QuizAttempt, Segment, Word, ExamplesStatus, PortableWord, WordEdit, WordSource } from "../types";
 
 /** 한국어로 찾는 사전 */
@@ -82,6 +83,20 @@ export interface Repository {
   addReadingAttempt(exampleId: string, result: AssessResult): Promise<void>;
   getLookup(query: string): Promise<CachedLookup | null>;
   saveLookup(query: string, lookup: CachedLookup): Promise<void>;
+}
+
+/** 동의 기록 */
+export interface Consents {
+  /** 지금 내용(CONSENT_VERSION)에 동의한 것 */
+  list(userId: string): Promise<ConsentKind[]>;
+  save(userId: string, kind: ConsentKind): Promise<void>;
+  /** 동의를 거둔다. */
+  withdraw(userId: string, kind: ConsentKind): Promise<void>;
+}
+
+/** 로그인 계정 관리 */
+export interface Accounts {
+  delete(userId: string): Promise<void>;
 }
 
 export type MeteredService = "krdict" | "gemini_text" | "gemini_tts" | "pronunciation";

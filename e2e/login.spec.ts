@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { LOGIN_PORT } from "../playwright.config";
+import { CONSENT_VERSION } from "../src/core/consent";
+import { FAKE_SUPABASE_PORT, LOGIN_PORT } from "../playwright.config";
 
 test.use({ baseURL: `http://localhost:${LOGIN_PORT}` });
 
@@ -118,4 +119,77 @@ test("로그인하지 않으면 서버를 부르지 않고 예시 단어로 둘�
   await page.getByRole("button", { name: "다음 문장" }).click();
   await expect(page.getByText("예시 문장 2 / 8")).toBeVisible();
   expect(calls).toEqual([]);
+});
+
+const FAKE = `http://localhost:${FAKE_SUPABASE_PORT}/test/user`;
+
+test.describe("가입 확인", () => {
+  test.beforeEach(async ({ request }) => void (await request.get(`${FAKE}?as=newcomer`)));
+  test.afterEach(async ({ request }) => void (await request.get(FAKE)));
+
+  test("모두 확인해야 단어장이 열리고, 녹음은 따로 동의받고 거둘 수 있다", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "로그인", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "시작하기 전에 확인해 주세요" })).toBeVisible();
+    // 화면만 가리는 것이 아니라 서버도 막는다.
+    const blocked = await page.request.get("/api/words");
+    expect(blocked.status()).toBe(403);
+    expect(await blocked.json()).toEqual({ code: "consent_required" });
+    expect((await page.request.post("/api/account/consent", { data: { adult: true } })).status()).toBe(400);
+    expect((await page.request.put("/api/account/recording", { data: { on: true, version: "old" } })).status()).toBe(400);
+
+    const start = page.getByRole("button", { name: "확인하고 시작하기" });
+    await page.getByRole("checkbox", { name: /만 18세 이상/ }).check();
+    await page.getByRole("checkbox", { name: /처리방침/ }).check();
+    await expect(start).toBeDisabled();
+    await page.getByRole("checkbox", { name: /Google로 전달/ }).check();
+    await start.click();
+    await expect(page.getByRole("heading", { name: "내 단어 0개" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "내 단어 0개" })).toBeVisible();
+
+    const reading = await page.request.post("/api/examples/22222222-2222-4222-8222-222222222222/reading", { data: "x" });
+    expect(await reading.json()).toEqual({ code: "recording_consent_required" });
+    expect((await page.request.put("/api/account/recording", { data: { on: true, version: CONSENT_VERSION } })).status()).toBe(204);
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "동의 거두기" }).click();
+    await expect(page.getByText("녹음을 보내지 않습니다.")).toBeVisible();
+    expect(await (await page.request.get("/api/account")).json()).toMatchObject({ agreed: true, recording: false });
+  });
+
+  test("동의하지 않으면 새 계정을 지우고 로그아웃한다", async ({ page, context, request }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "로그인", exact: true }).click();
+    await page.getByRole("link", { name: "개인정보 처리방침" }).click();
+    await expect(page.getByRole("heading", { name: "개인정보 처리방침", exact: true })).toBeVisible();
+    await page.goBack();
+    await page.getByRole("button", { name: "동의하지 않고 나가기" }).click();
+    await expect(page.getByRole("heading", { name: "예시 단어 8개" })).toBeVisible();
+    expect(await context.cookies()).toHaveLength(0);
+    expect(await (await request.get(FAKE)).json()).toHaveLength(1);
+  });
+});
+
+test("이미 쓰던 계정은 동의하지 않아도 지우지 않는다", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "로그인", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 1개" })).toBeVisible();
+  expect((await page.request.delete("/api/account/consent")).status()).toBe(204);
+  expect(await (await request.get(FAKE)).json()).toHaveLength(0);
+});
+
+test("처리방침과 가입 확인 화면이 가로로 넘치지 않는다", async ({ page, request }) => {
+  await request.get(`${FAKE}?as=newcomer`);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/privacy");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `처리방침 ${width}px`).toBeLessThanOrEqual(0);
+  }
+  await page.goto("/auth/login");
+  await expect(page.getByRole("heading", { name: "시작하기 전에 확인해 주세요" })).toBeVisible();
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `가입 확인 ${width}px`).toBeLessThanOrEqual(0);
+  }
+  await request.get(FAKE);
 });

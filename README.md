@@ -20,9 +20,12 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 1. [Google Cloud](https://console.cloud.google.com/auth/clients)에서 웹 애플리케이션 클라이언트를 만들고, 승인된 리디렉션 URI에 `https://<Supabase 프로젝트>.supabase.co/auth/v1/callback`을 넣습니다.
 2. Supabase의 Authentication > Sign In / Providers에서 Google을 켜고 클라이언트 ID와 보안 비밀을 넣습니다.
 3. Authentication > URL Configuration에서 Site URL에 배포 주소를, Redirect URLs에 `<배포 주소>/auth/callback`을 넣습니다.
-4. 쓸 사람이 한 번씩 로그인한 뒤, 2번 화면의 'Allow new users to sign up'을 끕니다. 켜 두면 Google 계정이 있는 누구나 들어올 수 있습니다.
+4. 처음 로그인하면 연령(만 18세 이상), 처리방침, Google 전달을 확인해야 단어장이 열립니다.
+5. 쓸 사람이 한 번씩 로그인한 뒤, 2번 화면의 'Allow new users to sign up'을 끕니다. 켜 두면 Google 계정이 있는 누구나 들어올 수 있습니다.
 
 ## 개인정보
+
+사용자에게 보여 주는 글은 앱의 `/privacy`(`src/app/privacy/page.tsx`)입니다. 저장하거나 밖으로 보내는 것을 바꾸면 그 글과 아래 내용을 고치고, `src/core/consent.ts`의 `CONSENT_VERSION`을 올려 다시 확인받습니다. 동의 화면의 내용도 `src/client/consent.tsx`에서 함께 고칩니다.
 
 광고, 방문자 분석, 추적 코드를 넣지 않았습니다. 쿠키는 Google로 로그인할 때만 만들고, 로그인을 유지하는 데만 씁니다.
 
@@ -34,12 +37,12 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 
 | 위치 | 내용 |
 | --- | --- |
-| Supabase | 단어, 예문과 예문 음성, 퀴즈 기록, 따라 읽기 결과(들린 소리 포함), 사전 검색어와 결과, 날짜별 외부 API 호출 수 |
+| Supabase | 단어, 예문과 예문 음성, 퀴즈 기록, 따라 읽기 결과(들린 소리 포함), 사전 검색어와 결과, 날짜별 외부 API 호출 수, 확인하고 동의한 시각과 버전 |
 | Supabase(로그인한 경우) | Google 계정의 이메일, 이름, 프로필 사진 주소, 로그인 시각과 IP 주소, 브라우저 종류. 비밀번호는 받지 않습니다 |
 | 브라우저(쿠키) | 로그인 정보. 로그아웃하면 지웁니다 |
 | 브라우저(localStorage) | 가나 글자판을 켰는지 여부, 화면 테마와 단어 표시 설정 |
 
-따라 읽기 녹음 파일은 저장하지 않습니다. 설정에서 내려받는 단어장 파일에는 단어, 발음, 메모, 예문, 추가한 날짜가 들어갑니다. 파일은 사용자의 기기에만 저장되고, 가져올 때는 파일 속 단어만 서버로 보냅니다.
+따라 읽기 녹음은 따로 동의한 사람만 쓸 수 있고, 파일은 저장하지 않습니다. 동의는 설정에서 거둘 수 있습니다. 설정에서 내려받는 단어장 파일에는 단어, 발음, 메모, 예문, 추가한 날짜가 들어갑니다. 파일은 사용자의 기기에만 저장되고, 가져올 때는 파일 속 단어만 서버로 보냅니다.
 
 단어를 지우면 그 단어의 예문, 음성, 퀴즈와 따라 읽기 기록도 지워지지만, 사전 검색어와 결과는 남습니다. 단어의 일본어를 고치면 예문과 음성, 따라 읽기 기록을 지우고 예문을 새로 만듭니다.
 

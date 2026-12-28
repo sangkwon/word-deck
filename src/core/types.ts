@@ -64,4 +64,11 @@ export type QuizAttempt = {
 
 export type Account = { id: string; email: string };
 /** enabled가 false면 로그인을 설정하지 않은 배포다. */
-export type AccountStatus = { enabled: boolean; email: string | null };
+export type AccountStatus = {
+  enabled: boolean;
+  email: string | null;
+  /** 가입할 때 확인할 것을 모두 확인했는지 */
+  agreed: boolean;
+  /** 따라 읽기 녹음을 Google로 보내는 데 동의했는지 */
+  recording: boolean;
+};
