@@ -1,16 +1,19 @@
 "use client";
 
-import { AccountSection } from "@/client/account";
-import { saveSettings, useSettings } from "@/client/settings";
+import { AccountSection, useAccount } from "@/client/account";
+import { saveSettings, useSettings, WORD_VOICES, type WordVoice } from "@/client/settings";
 import { SettingsBack } from "@/client/ui";
 import { WordbookFile } from "@/client/wordbook-file";
 import { CONTACT } from "@/core/consent";
 import { THEMES, type Theme } from "@/core/theme";
 
 const THEME_LABELS: Record<Theme, string> = { system: "기기 설정", light: "라이트", dark: "다크" };
+const VOICE_LABELS: Record<WordVoice, string> = { device: "기기 음성", cloud: "클라우드 음성" };
 
 export default function Page() {
   const settings = useSettings();
+  const { account } = useAccount();
+  const cloud = account?.cloudVoice ?? false;
   return (
     <main className="pane settings">
       <div>
@@ -45,10 +48,32 @@ export default function Page() {
           <input type="checkbox" role="switch" checked={settings.showHangul} onChange={(e) => saveSettings({ showHangul: e.target.checked })} />
         </label>
       </section>
+      <section aria-labelledby="s-sound">
+        <h2 id="s-sound">소리</h2>
+        <div className="setting theme-setting">
+          <span>
+            <span className="setting-name" id="s-voice">단어 읽는 소리</span>
+            <span className="setting-note">
+              {account && !cloud
+                ? account.enabled && account.email === null
+                  ? "로그인하면 클라우드 음성을 고를 수 있습니다."
+                  : "클라우드 음성이 아직 연결되지 않아 기기 음성으로 읽습니다."
+                : "클라우드 음성은 모든 기기에서 소리가 같습니다."}
+            </span>
+          </span>
+          <div className="modes" role="group" aria-labelledby="s-voice">
+            {WORD_VOICES.map((v) => (
+              <button key={v} type="button" disabled={v === "cloud" && !cloud} aria-pressed={(cloud ? settings.wordVoice : "device") === v} onClick={() => saveSettings({ wordVoice: v })}>
+                {VOICE_LABELS[v]}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
       <WordbookFile />
       <AccountSection />
       <p className="settings-foot">
-        화면과 단어 표시 설정은 이 기기에만 저장됩니다.
+        화면, 단어 표시, 소리 설정은 이 기기에만 저장됩니다.
         <br />
         문의 <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
       </p>

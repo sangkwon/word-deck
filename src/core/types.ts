@@ -85,4 +85,6 @@ export type AccountStatus = {
   agreed: boolean;
   /** 따라 읽기 녹음을 Google로 보내는 데 동의했는지 */
   recording: boolean;
+  /** 단어를 클라우드 음성으로 들을 수 있는지 */
+  cloudVoice: boolean;
 };

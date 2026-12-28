@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CONSENT_VERSION, type ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
@@ -106,6 +107,16 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
   const removeAudio = async (paths: string[]) => {
     if (paths.length) await db.storage.from(BUCKET).remove(paths).catch(() => {});
   };
+  /** 단어 음성은 사용자마다 한 폴더에 두고, DB에는 적지 않는다. 읽기나 목소리가 바뀌면 이름도 바뀐다. */
+  const wordFolder = `words/${user_id}`;
+  const wordAudioPath = (wordId: string, version: string) =>
+    `${wordFolder}/${wordId}-${createHash("sha256").update(version).digest("hex").slice(0, 16)}.mp3`;
+  const wordAudioPaths = async (wordId = "") => {
+    const { data, error } = await db.storage.from(BUCKET).list(wordFolder, { limit: 100, search: wordId });
+    if (error) throw new AppError("db_unavailable", error.message, { cause: error });
+    return data.map((f) => `${wordFolder}/${f.name}`);
+  };
+  const removeWordAudio = async (wordId: string) => removeAudio(await wordAudioPaths(wordId).catch(() => []));
 
   return {
     async listWords() {
@@ -132,7 +143,7 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
     async deleteWord(id) {
       const paths = await audioPaths(id);
       await run(db.from("words").delete().eq("id", id).eq("user_id", user_id));
-      await removeAudio(paths);
+      await Promise.all([removeAudio(paths), removeWordAudio(id)]);
     },
     async setHidden(id, hidden) {
       await run(
@@ -147,7 +158,7 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       if (!dropExamples) return;
       const paths = await audioPaths(id);
       await run(db.from("examples").delete().eq("word_id", id).eq("user_id", user_id));
-      await removeAudio(paths);
+      await Promise.all([removeAudio(paths), removeWordAudio(id)]);
     },
     async importWords(list) {
       const keyOf = (w: { term: string; reading: string }) => `${w.term}\n${w.reading}`;
@@ -242,6 +253,14 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       if (error) throw new AppError("db_unavailable", error.message, { cause: error });
       await run(db.from("examples").update({ audio_path }).eq("id", exampleId).eq("user_id", user_id));
     },
+    async loadWordAudio(wordId, version) {
+      const { data } = await db.storage.from(BUCKET).download(wordAudioPath(wordId, version));
+      return data && new Uint8Array(await data.arrayBuffer());
+    },
+    async saveWordAudio(wordId, version, audio) {
+      const { error } = await db.storage.from(BUCKET).upload(wordAudioPath(wordId, version), audio, { contentType: "audio/mpeg", upsert: true });
+      if (error) throw new AppError("db_unavailable", error.message, { cause: error });
+    },
     async addQuizAttempt(a) {
       // 비밀 키는 남의 단어에도 기록을 붙일 수 있으므로, 내 것인지 먼저 본다.
       const ids = [...new Set([a.wordId, a.chosenWordId])];
@@ -269,6 +288,12 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
         const { error } = await db.storage.from(BUCKET).remove(rows.map((r) => r.audio_path as string));
         if (error) throw new AppError("db_unavailable", error.message, { cause: error });
         await run(db.from("examples").update({ audio_path: null }).in("id", rows.map((r) => r.id)).eq("user_id", user_id));
+      }
+      for (;;) {
+        const paths = await wordAudioPaths();
+        if (!paths.length) break;
+        const { error } = await db.storage.from(BUCKET).remove(paths);
+        if (error) throw new AppError("db_unavailable", error.message, { cause: error });
       }
       for (const table of ["quiz_attempts", "reading_attempts", "examples", "words"]) await run(db.from(table).delete().eq("user_id", user_id));
     },

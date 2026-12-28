@@ -78,7 +78,7 @@ function ConsentForm({ checked, setChecked }: { checked: ReadonlySet<ConsentItem
         {check(
           "google",
           <>
-            <b>찾는 말과 단어가 Google로 전달되는 데 동의합니다.</b> 단어와 예문, 예문 음성을 만드는 데 씁니다.
+            <b>찾는 말과 단어가 Google로 전달되는 데 동의합니다.</b> 단어와 예문, 음성을 만드는 데 씁니다.
           </>,
         )}
         <dl className="consent-detail">

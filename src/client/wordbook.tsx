@@ -12,7 +12,7 @@ import { messageOf } from "./api";
 import { GuestSearch } from "./guest-search";
 import { filledSenses, Senses, SensesEditor } from "./senses";
 import { useSettings } from "./settings";
-import { playExample, speak } from "./sound";
+import { playExample, playWord } from "./sound";
 import { BackIcon, HOME_EVENT, SpeakerIcon } from "./ui";
 import { WordSearch } from "./word-search";
 import { useWords } from "./words-context";
@@ -169,7 +169,7 @@ export function Wordbook({ words }: { words: Word[] }) {
                       </time>
                     )}
                   </button>
-                  <button type="button" className="icon" aria-label={`${w.term} 발음 듣기`} onClick={() => speak(w.reading)}>
+                  <button type="button" className="icon" aria-label={`${w.term} 발음 듣기`} onClick={() => playWord(w)}>
                     <SpeakerIcon />
                   </button>
                 </li>
@@ -211,7 +211,7 @@ function Detail({ word, onBack, onLeave }: { word: Word; onBack: () => void; onL
         </div>
         <div className={word.senses.length > 1 ? "detail-meaning many" : "detail-meaning"}>
           <Senses senses={word.senses} />
-          <button type="button" className="btn pill white" onClick={() => speak(word.reading)}>
+          <button type="button" className="btn pill white" onClick={() => playWord(word)}>
             <SpeakerIcon />
             발음 듣기
           </button>

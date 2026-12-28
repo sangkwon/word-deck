@@ -65,6 +65,7 @@ export const api = {
   /** 넣은 개수를 돌려준다. */
   importWords: async (words: PortableWord[]): Promise<number> => (await (await post("words/import", { words })).json()).added,
   makeMemo: async (id: string): Promise<string> => (await (await post(`words/${id}/memo`)).json()).memo,
+  wordAudio: async (id: string): Promise<Blob> => (await post(`words/${id}/audio`)).blob(),
   makeExamples: async (wordId: string): Promise<Example[]> => (await post(`words/${wordId}/examples`)).json(),
   exampleAudio: async (id: string): Promise<Blob> => (await post(`examples/${id}/audio`)).blob(),
   assess: async (id: string, wav: Uint8Array<ArrayBuffer>): Promise<AssessResult> =>
