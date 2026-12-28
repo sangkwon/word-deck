@@ -7,7 +7,9 @@ import type { Accounts, CachedLookup, Consents, MeteredService, Repository, Usag
 import type { Example, ExamplesStatus, NewExample, Pos, Segment, Word, WordSource } from "@/core/types";
 
 const BUCKET = "example-audio";
-const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, hidden_at, pronunciation_ko, memo, created_at";
+const WORD_COLUMNS = "id, lang, term, reading, meaning_ko, pos, source, examples_status, examples_started_at, hidden_at, pronunciation_ko, memo, created_at";
+/** 예문 라우트의 maxDuration(120초)보다 길어야 한다. 이보다 오래된 시작 표시는 서버가 도중에 멈춘 것이다. */
+const MAKING_LIMIT = 150_000;
 const EXAMPLE_COLUMNS = "id, text, meaning_ko, segments, target_start, target_end, is_base_form, audio_path, created_at";
 
 type ExampleRow = {
@@ -29,7 +31,8 @@ type WordRow = {
   meaning_ko: string;
   pos: Pos;
   source: WordSource;
-  examples_status: ExamplesStatus;
+  examples_status: Exclude<ExamplesStatus, "making">;
+  examples_started_at: string | null;
   hidden_at: string | null;
   pronunciation_ko: string;
   memo: string;
@@ -56,7 +59,7 @@ const toWord = (r: WordRow): Word => ({
   meaningKo: r.meaning_ko,
   pos: r.pos,
   source: r.source,
-  examplesStatus: r.examples_status,
+  examplesStatus: r.examples_started_at && Date.parse(r.examples_started_at) > Date.now() - MAKING_LIMIT ? "making" : r.examples_status,
   hidden: r.hidden_at !== null,
   pronunciationKo: r.pronunciation_ko,
   memo: r.memo,
@@ -202,8 +205,21 @@ export function supabaseRepository(db: SupabaseClient, user_id: string): Reposit
       await this.setExamplesStatus(wordId, "ready");
       return (rows ?? []).map(toExample);
     },
+    async startExamples(wordId) {
+      // 조건과 표시를 한 요청으로 보내, 동시에 눌러도 한쪽만 시작하게 한다.
+      const started = await run(
+        db
+          .from("words")
+          .update({ examples_started_at: new Date().toISOString() })
+          .eq("id", wordId)
+          .eq("user_id", user_id)
+          .or(`examples_started_at.is.null,examples_started_at.lt.${new Date(Date.now() - MAKING_LIMIT).toISOString()}`)
+          .select("id"),
+      );
+      return !!started?.length;
+    },
     async setExamplesStatus(wordId, examples_status) {
-      await run(db.from("words").update({ examples_status }).eq("id", wordId).eq("user_id", user_id));
+      await run(db.from("words").update({ examples_status, examples_started_at: null }).eq("id", wordId).eq("user_id", user_id));
     },
     async getExample(id) {
       const row = await run(

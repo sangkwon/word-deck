@@ -32,6 +32,7 @@ it("단어장의 모든 요청에 사용자 id가 들어간다", async () => {
       repo.importWords([{ term: "塩", reading: "しお", meaningKo: "소금", pos: "noun", source: "manual", hidden: false, pronunciationKo: "", memo: "", createdAt: "2026-12-27T00:00:00Z", examples: [example] }]),
     fillMemo: () => repo.fillMemo("w", "메모"),
     saveExamples: () => repo.saveExamples("w", [example]),
+    startExamples: () => repo.startExamples("w"),
     setExamplesStatus: () => repo.setExamplesStatus("w", "ready"),
     getExample: () => repo.getExample("e"),
     loadAudio: () => repo.loadAudio("e"),
@@ -90,6 +91,21 @@ it("이미 지워진 계정을 지우는 것은 성공으로 본다", async () =
   await supabaseAccounts(gone.db).delete("11111111-1111-4111-8111-111111111111");
   const broken = fakeDb(() => Response.json({ code: 500, error_code: "unexpected_failure", msg: "x" }, { status: 500 }));
   await expect(supabaseAccounts(broken.db).delete("11111111-1111-4111-8111-111111111111")).rejects.toMatchObject({ code: "unavailable" });
+});
+
+it("예문을 만드는 중이면 다시 시작하지 않고, 멈춘 지 오래된 표시는 무시한다", async () => {
+  const row = (ago: number) => ({ examples_status: "pending", examples_started_at: new Date(Date.now() - ago).toISOString(), hidden_at: null });
+  const status = async (ago: number) => (await supabaseRepository(fakeDb(() => [row(ago)]).db, "me").listWords())[0].examplesStatus;
+  expect(await status(120_000)).toBe("making");
+  expect(await status(151_000)).toBe("pending");
+
+  let filter = "";
+  const start = (rows: unknown[]) =>
+    supabaseRepository(fakeDb((_, url) => ((filter = url.searchParams.get("or") ?? ""), rows)).db, "me").startExamples("w");
+  expect(await start([{ id: "w" }])).toBe(true);
+  expect(await start([])).toBe(false);
+  const limit = /^\(examples_started_at\.is\.null,examples_started_at\.lt\.(.+)\)$/.exec(filter)?.[1];
+  expect(Math.abs(Date.now() - 150_000 - Date.parse(limit!))).toBeLessThan(5000);
 });
 
 it("남의 단어에는 퀴즈 기록을 남기지 못한다", async () => {

@@ -5,6 +5,13 @@ import { signedIn } from "@/server/services";
 
 type Context = { params: Promise<{ id: string }> };
 
+export const GET = (_req: Request, { params }: Context) =>
+  signedIn(async ({ repo }) => {
+    const word = await repo.getWord(uuid((await params).id));
+    if (!word) throw new AppError("not_found");
+    return Response.json(word);
+  });
+
 /** 단어를 감추거나 다시 보이게 하고, 내용을 고친다. 고쳤으면 고친 단어를 돌려준다. */
 export const PATCH = (req: Request, { params }: Context) =>
   signedIn(async ({ repo }) => {

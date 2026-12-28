@@ -225,6 +225,35 @@ test("사전에 없으면 직접 입력하고, 예문이 실패해도 단어는 
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
 });
 
+test("예문을 만드는 중에 새로고침해도 만드는 중으로 보이고, 끝나면 나타난다", async ({ page }) => {
+  type Row = { id: string; term: string; examples: unknown[]; examplesStatus: string };
+  let done = false;
+  let asked = 0;
+  const making = (w: Row) => (w.term === "切符" && !done ? { ...w, examples: [], examplesStatus: "making" } : w);
+  await page.route("**/api/words", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: (await res.json()).map(making) });
+  });
+  await page.route(/\/api\/words\/[^/]+$/, async (route) => {
+    asked++;
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: making(await res.json()) });
+  });
+  await page.goto("/");
+  await page.reload();
+  await page.getByRole("button", { name: "切符 きっぷ 킵푸 표" }).click();
+  const detail = page.getByLabel("선택한 단어");
+  await expect(detail.getByText("예문을 만드는 중입니다.")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "예문 만들기" })).toHaveCount(0);
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await expect(detail.getByText("예문을 만드는 중입니다.")).toBeVisible();
+  done = true;
+  await expect(detail.getByText("역에서 표를 두 장 샀습니다.")).toBeVisible();
+  const before = asked;
+  await page.waitForTimeout(3500);
+  expect(asked).toBe(before);
+});
+
 test("외운 단어를 감추면 목록과 퀴즈에서 빠지고, 다시 꺼낼 수 있다", async ({ page }) => {
   await page.goto("/");
   const today = new Date().toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });

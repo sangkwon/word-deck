@@ -75,7 +75,12 @@ export interface Repository {
   /** 메모가 비어 있을 때만 채우고, 저장된 메모를 돌려준다. */
   fillMemo(id: string, memo: string): Promise<string>;
   saveExamples(wordId: string, examples: NewExample[]): Promise<Example[]>;
-  setExamplesStatus(wordId: string, status: ExamplesStatus): Promise<void>;
+  /**
+   * 예문을 만들기 시작했다고 적는다. 이미 만드는 중이면 false.
+   * 서버가 도중에 멈춰도 갇히지 않게, 오래된 표시는 없는 것으로 본다. saveExamples와 setExamplesStatus가 표시를 지운다.
+   */
+  startExamples(wordId: string): Promise<boolean>;
+  setExamplesStatus(wordId: string, status: Exclude<ExamplesStatus, "making">): Promise<void>;
   getExample(id: string): Promise<Example | null>;
   loadAudio(exampleId: string): Promise<Uint8Array | null>;
   saveAudio(exampleId: string, wav: Uint8Array): Promise<void>;

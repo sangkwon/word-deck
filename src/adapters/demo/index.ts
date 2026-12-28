@@ -58,6 +58,12 @@ export function memoryRepository(): Repository {
       return w?.memo ?? "";
     },
     saveExamples: async (id, list) => attach(words.get(id)!, list),
+    startExamples: async (id) => {
+      const w = words.get(id);
+      if (!w || w.examplesStatus === "making") return false;
+      w.examplesStatus = "making";
+      return true;
+    },
     setExamplesStatus: async (id, status) => {
       const w = words.get(id);
       if (w) w.examplesStatus = status;

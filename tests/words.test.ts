@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/core/errors";
-import type { CachedLookup, WordGenerator } from "@/core/ports";
+import type { CachedLookup, RawExample, WordGenerator } from "@/core/ports";
 import type { Candidate, Word } from "@/core/types";
+import { editWord } from "@/core/words/edit";
 import { checkExample, createExamples } from "@/core/words/examples";
 import { lookupWord } from "@/core/words/lookup";
 import { cleanCandidates, parseNewWord } from "@/core/words/validate";
@@ -88,6 +89,23 @@ describe("예문", () => {
     const makeExamples = vi.fn().mockResolvedValueOnce([{ ...raw, segments: [] }]).mockResolvedValueOnce([raw]);
     await createExamples(w, { repo, usage, generator: { findWords: async () => [], makeExamples, makeMemo: async () => "" } });
     expect(await repo.getWord(w.id)).toMatchObject({ examplesStatus: "ready", examples: [{ text: raw.text }] });
+  });
+  it("만드는 중에 다시 눌러도 한 번만 만들고, 끝난 뒤에는 만든 것을 준다", async () => {
+    const { repo, word: w } = await word();
+    let answer: (made: RawExample[]) => void = () => {};
+    const makeExamples = vi.fn(() => new Promise<RawExample[]>((resolve) => (answer = resolve)));
+    const deps = { repo, usage, generator: { findWords: async () => [], makeExamples, makeMemo: async () => "" } };
+    const first = createExamples(w, deps);
+    await vi.waitFor(() => expect(makeExamples).toHaveBeenCalled());
+    await expect(createExamples(w, deps)).rejects.toMatchObject({ code: "in_progress" });
+    expect(await repo.getWord(w.id)).toMatchObject({ examplesStatus: "making" });
+    await expect(editWord(w.id, { term: "砂糖", reading: "さとう" }, repo)).rejects.toMatchObject({ code: "invalid_input" });
+    answer([raw, { ...raw, text: "塩です。", segments: [{ text: "塩です。", reading: "しおです" }] }]);
+    const made = await first;
+    expect(made).toHaveLength(2);
+    expect(await createExamples(w, deps)).toEqual(made);
+    expect(makeExamples).toHaveBeenCalledTimes(1);
+    expect(await repo.getWord(w.id)).toMatchObject({ examplesStatus: "ready" });
   });
   it("두 번 다 틀리면 단어는 남기고 실패로 표시한다", async () => {
     const { repo, word: w } = await word();

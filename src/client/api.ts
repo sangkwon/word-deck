@@ -11,6 +11,7 @@ const MESSAGES: Record<AppErrorCode, string> = {
   recording_consent_required: "녹음을 보내는 데 먼저 동의해 주세요. 화면을 새로 고치면 동의할 수 있습니다.",
   not_found: "이미 지워진 항목입니다. 화면을 새로 고쳐 주세요.",
   duplicate: "이미 단어장에 있는 단어입니다.",
+  in_progress: "이미 만드는 중입니다. 잠시 기다려 주세요.",
   not_configured: "아직 연결되지 않은 기능입니다. 서버의 키 설정을 확인해 주세요.",
   rate_limited: "오늘 쓸 수 있는 횟수를 다 썼습니다. 내일 다시 해 주세요.",
   unavailable: "외부 서비스가 응답하지 않습니다. 잠시 뒤 다시 해 주세요.",
@@ -54,6 +55,7 @@ export const api = {
   setRecording: async (on: boolean) =>
     void (await send("account/recording", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, version: CONSENT_VERSION }) })),
   words: async (): Promise<Word[]> => (await send("words")).json(),
+  word: async (id: string): Promise<Word> => (await send(`words/${id}`)).json(),
   lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
   addWord: async (w: Candidate & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
   deleteWord: async (id: string) => void (await send(`words/${id}`, { method: "DELETE" })),

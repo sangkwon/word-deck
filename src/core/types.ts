@@ -31,7 +31,8 @@ export type NewExample = {
 
 export type Example = NewExample & { id: string; hasAudio: boolean };
 
-export type ExamplesStatus = "pending" | "ready" | "failed";
+/** pending은 아직 만들지 않은 것, making은 서버가 지금 만드는 중인 것 */
+export type ExamplesStatus = "pending" | "making" | "ready" | "failed";
 
 export type Word = NewWord & {
   id: string;
