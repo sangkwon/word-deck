@@ -8,7 +8,10 @@ export const AGE_SCOPE = "https://www.googleapis.com/auth/profile.agerange.read"
  * 그때는 가입 확인에서 본인이 체크한 것으로 받는다. 결과는 저장하지 않는다.
  */
 export async function isMinor(accessToken: string | null | undefined): Promise<boolean | null> {
-  if (!accessToken) return null;
+  if (!accessToken) {
+    console.error("연령대 확인 실패", "토큰 없음");
+    return null;
+  }
   try {
     const res = await fetch("https://people.googleapis.com/v1/people/me?personFields=ageRanges", {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -21,6 +24,8 @@ export async function isMinor(accessToken: string | null | undefined): Promise<b
     }
     const { ageRanges } = (await res.json()) as { ageRanges?: { ageRange?: string }[] };
     const known = (ageRanges ?? []).map((a) => a.ageRange).filter((a) => a && a !== "AGE_RANGE_UNSPECIFIED");
+    // 읽혔는지만 남긴다. 연령대와 계정은 기록하지 않는다.
+    console.info(known.length ? "연령대 확인됨" : "연령대 값 없음");
     return known.length ? known.includes("LESS_THAN_EIGHTEEN") : null;
   } catch (e) {
     console.error("연령대 확인 실패", e instanceof Error ? e.name : "");

@@ -7,6 +7,7 @@ afterEach(() => {
 });
 const answer = (res: () => Response) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
   const fetch = vi.fn(async () => res());
   vi.stubGlobal("fetch", fetch);
   return fetch;
