@@ -19,12 +19,23 @@ import { useWords } from "./words-context";
 
 const NARROW = "(max-width: 760px)";
 
+/** 외웠는지 떠올려 보려고 목록에서 가리는 쪽 */
+type Cover = "meaning" | "term";
+const COVERS: [Cover, string][] = [
+  ["meaning", "뜻"],
+  ["term", "일본어"],
+];
+const NONE: ReadonlySet<string> = new Set();
+
 export function Wordbook({ words }: { words: Word[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   // 폰에서는 목록과 상세를 한 화면씩 보여 준다. 넓은 화면에서는 쓰지 않는 상태다.
   const [open, setOpen] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
+  const [cover, setCover] = useState<Cover | null>(null);
+  // 가린 동안 눌러서 답을 본 단어
+  const [revealed, setRevealed] = useState(NONE);
   const { setHidden } = useWords();
   const guest = useGuest();
   const { showHangul } = useSettings();
@@ -39,6 +50,12 @@ export function Wordbook({ words }: { words: Word[] }) {
   // 찾는 단어가 목록에 없으면 보던 단어를 그대로 둔다.
   const pick = (from: Word[]) => from.find((w) => w.id === selected) ?? from[0];
   const current = pick(shown) ?? pick(list);
+  const isCovered = (w: Word) => cover !== null && !revealed.has(w.id);
+  const reveal = (id: string) => setRevealed((ids) => new Set(ids).add(id));
+  const switchCover = (next: Cover | null) => {
+    setCover(next);
+    setRevealed(NONE);
+  };
 
   useEffect(() => {
     const close = () => setOpen(false);
@@ -55,6 +72,8 @@ export function Wordbook({ words }: { words: Word[] }) {
       setShowHidden(false);
       setSelected(null);
       setNotice(null);
+      setCover(null);
+      setRevealed(NONE);
       window.scrollTo(0, 0);
     };
     window.addEventListener(HOME_EVENT, home);
@@ -94,6 +113,7 @@ export function Wordbook({ words }: { words: Word[] }) {
             onAdded={(w) => {
               switchList(false);
               setSelected(w.id);
+              reveal(w.id);
             }}
           />
         )}
@@ -114,6 +134,16 @@ export function Wordbook({ words }: { words: Word[] }) {
               )
             )}
           </div>
+          {shown.length > 0 && (
+            <div className="covers" role="group" aria-label="가리고 외우기">
+              {COVERS.map(([side, label]) => (
+                <button key={side} type="button" className="toggle" aria-pressed={cover === side} onClick={() => switchCover(cover === side ? null : side)}>
+                  {label} 가리기
+                </button>
+              ))}
+              {cover && <span className="covers-hint">단어를 누르면 답이 보입니다.</span>}
+            </div>
+          )}
           <div aria-live="polite">
             {notice && (
               <div className="list-notice">
@@ -153,33 +183,51 @@ export function Wordbook({ words }: { words: Word[] }) {
             )
           ) : (
             <ul className="words">
-              {shown.map((w) => (
-                <li key={w.id} className={w.id === current?.id ? "on" : undefined}>
-                  <button type="button" className="row" aria-pressed={w.id === current?.id} onClick={() => show(w.id)}>
-                    <span lang="ja" className="term">
-                      {w.term}
-                    </span>
-                    <span className="reading">
-                      <span lang="ja">{w.reading}</span> {showHangul && <span>{pronunciationOf(w)}</span>}
-                    </span>
-                    <span className="meaning">{meaningsOf(w)}</span>
-                    {!guest && (
-                      <time dateTime={w.createdAt} title="추가한 날짜">
-                        {addedOn(w.createdAt)}
-                      </time>
-                    )}
-                  </button>
-                  <button type="button" className="icon" aria-label={`${w.term} 발음 듣기`} onClick={() => playWord(w)}>
-                    <SpeakerIcon />
-                  </button>
-                </li>
-              ))}
+              {shown.map((w) => {
+                const covered = isCovered(w);
+                const on = w.id === current?.id && !covered;
+                const hide = (side: Cover) => (covered && cover === side ? " covered" : "");
+                return (
+                  <li key={w.id} className={on ? "on" : undefined}>
+                    <button
+                      type="button"
+                      className="row"
+                      aria-pressed={on}
+                      onClick={() => {
+                        // 가린 단어는 먼저 답만 보여 준다. 폰에서는 한 번 더 누르면 상세로 간다.
+                        if (!covered) return show(w.id);
+                        reveal(w.id);
+                        setSelected(w.id);
+                      }}
+                    >
+                      <span lang="ja" className={`term${hide("term")}`}>
+                        {w.term}
+                      </span>
+                      <span className={`reading${hide("term")}`}>
+                        <span lang="ja">{w.reading}</span> {showHangul && <span>{pronunciationOf(w)}</span>}
+                      </span>
+                      <span className={`meaning${hide("meaning")}`}>{meaningsOf(w)}</span>
+                      {covered && <span className="sr-only">{cover === "term" ? "일본어" : "뜻"} 보기</span>}
+                      {!guest && (
+                        <time dateTime={w.createdAt} title="추가한 날짜">
+                          {addedOn(w.createdAt)}
+                        </time>
+                      )}
+                    </button>
+                    {/* 일본어를 가렸을 때는 소리도 답이다. */}
+                    <button type="button" className="icon" disabled={hide("term") !== ""} aria-label={hide("term") ? "발음 듣기" : `${w.term} 발음 듣기`} onClick={() => playWord(w)}>
+                      <SpeakerIcon />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
       </section>
       <section className="pane detail-pane" aria-label="선택한 단어">
-        {current && <Detail key={current.id} word={current} onBack={() => window.history.back()} onLeave={leave} />}
+        {current && isCovered(current) && <p>목록에서 단어를 누르면 여기에 자세히 보입니다.</p>}
+        {current && !isCovered(current) && <Detail key={current.id} word={current} onBack={() => window.history.back()} onLeave={leave} />}
       </section>
     </main>
   );

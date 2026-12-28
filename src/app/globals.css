@@ -176,15 +176,22 @@ a { color: var(--ink); }
 .list-head .link { margin-right: -8px; }
 .list-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; margin-bottom: 8px; padding: 0 12px; border-radius: 8px; background: var(--blush); }
 .list-title { margin: 0; font-size: 16px; font-weight: 600; }
+.covers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.covers-hint { font-size: 15px; color: var(--muted); }
 .words { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
 .words li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .words li:hover { background: var(--row-hover); }
 .words li.on { background: var(--row-on); }
-.words .row { flex: 1 1 auto; min-width: 0; min-height: 64px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 16px; padding: 8px 12px; border: 0; background: none; text-align: left; }
+.words .row { position: relative; flex: 1 1 auto; min-width: 0; min-height: 64px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 16px; padding: 8px 12px; border: 0; background: none; text-align: left; }
 .words .term { min-width: 88px; font-size: 26px; }
 .words .reading { min-width: 80px; font-size: 15px; color: var(--muted); }
 .words .reading > span { display: block; }
 .words .meaning { flex: 1 1 60px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 글자 자리는 그대로 두고 덮는다. 답을 볼 때 줄이 움직이지 않는다. */
+.words .covered { position: relative; visibility: hidden; }
+.words .covered::after { content: ""; position: absolute; inset: 1px 0; border-radius: 6px; background: var(--deck-mid); visibility: visible; }
+.words .term.covered::after { inset: 6px 0 4px; }
+.words .reading.covered::after { bottom: auto; height: 22px; }
 .words time { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
 .detail-pane { display: flex; flex-direction: column; gap: 72px; background: var(--blush); }
