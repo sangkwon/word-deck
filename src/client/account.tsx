@@ -106,6 +106,7 @@ export function GoogleButton() {
 const PROBLEMS: Record<string, string> = {
   denied: "지금은 새로 가입할 수 없습니다. 이미 가입한 계정으로 로그인해 주세요.",
   age: `Google 계정에 만 18세 미만으로 나와 로그인할 수 없습니다. 나이가 잘못 나왔거나 계정을 지우고 싶으면 ${CONTACT}으로 알려 주세요.`,
+  region: "유럽경제지역, 스위스, 영국에서는 아직 가입할 수 없습니다. 방금 만든 계정은 남기지 않습니다.",
   failed: "로그인하지 못했습니다. 다시 해 주세요.",
 };
 

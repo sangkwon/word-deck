@@ -9,6 +9,7 @@ import { connect } from "@/adapters/supabase/client";
 import { supabaseAccounts, supabaseConsents, supabaseRepository, supabaseUsageMeter } from "@/adapters/supabase/repository";
 import type { ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
+import { isBlockedCountry } from "@/core/region";
 import type { Accounts, Consents, Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
 import type { Account, AccountStatus } from "@/core/types";
 import { requestAuth, signedInAccount } from "./auth";
@@ -50,7 +51,7 @@ function build(): Shared {
     const repo = memoryRepository();
     return {
       repoFor: () => repo,
-      consents: { list: async () => ["signup", "recording"], save: async () => {}, withdraw: async () => {} },
+      consents: { list: async () => ["signup", "recording"], ever: async () => true, save: async () => {}, withdraw: async () => {} },
       accounts: { delete: async () => {} },
       usage: unlimitedUsage,
       dictionary: null,
@@ -122,11 +123,21 @@ export async function setRecordingConsent(userId: string, on: boolean): Promise<
   await shared().consents.save(userId, "recording");
 }
 
-/** 동의하지 않은 계정을 지운다. 이미 쓰던 계정(동의했거나 단어가 있음)은 지우지 않는다. */
+/** 이미 쓰던 계정인지. 한 번이라도 동의했거나 단어가 있으면 그렇다. */
+async function isMember(userId: string): Promise<boolean> {
+  const { consents, repoFor } = shared();
+  return (await consents.ever(userId)) || (await repoFor(userId).listWords()).length > 0;
+}
+
+/** 가입을 받지 않는 나라에서 온 새 계정인지. 이미 쓰던 계정은 그 나라에 가 있어도 막지 않는다. */
+export async function isSignupBlocked(req: Request, userId: string): Promise<boolean> {
+  // 접속한 IP 주소로 Vercel이 붙인다. 이용자가 보낸 값은 덮어쓴다. 저장하지 않는다.
+  return isBlockedCountry(req.headers.get("x-vercel-ip-country")) && !(await isMember(userId));
+}
+
+/** 동의하지 않은 계정을 지운다. 이미 쓰던 계정은 지우지 않는다. */
 export async function decline(userId: string): Promise<void> {
-  const { consents, accounts, repoFor } = shared();
-  if ((await consents.list(userId)).length || (await repoFor(userId).listWords()).length) return;
-  await accounts.delete(userId);
+  if (!(await isMember(userId))) await shared().accounts.delete(userId);
 }
 
 /** 탈퇴. 데이터를 모두 지운 뒤 계정을 지운다. 동의 기록은 계정과 함께 지워진다. */

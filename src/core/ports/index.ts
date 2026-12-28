@@ -92,6 +92,8 @@ export interface Repository {
 export interface Consents {
   /** 지금 내용(CONSENT_VERSION)에 동의한 것 */
   list(userId: string): Promise<ConsentKind[]>;
+  /** 예전 내용까지 쳐서 동의한 적이 있는지 */
+  ever(userId: string): Promise<boolean>;
   save(userId: string, kind: ConsentKind): Promise<void>;
   /** 동의를 거둔다. */
   withdraw(userId: string, kind: ConsentKind): Promise<void>;

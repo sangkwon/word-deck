@@ -256,6 +256,36 @@ test.describe("연령대", () => {
   });
 });
 
+test.describe("가입을 받지 않는 나라", () => {
+  test.afterEach(async ({ request }) => void (await request.get(FAKE)));
+
+  test("새 계정이면 지우고 막는다", async ({ page, context, request }) => {
+    await request.get(`${FAKE}?as=newcomer`);
+    await context.setExtraHTTPHeaders({ "x-vercel-ip-country": "DE" });
+    await page.goto("/auth/login");
+    await expect(page.getByRole("alert").getByText("유럽경제지역, 스위스, 영국에서는 아직 가입할 수 없습니다.")).toBeVisible();
+    expect(await context.cookies()).toHaveLength(0);
+    expect(await (await request.get(FAKE)).json()).toHaveLength(1);
+  });
+
+  test("로그인한 뒤 옮겨 가도 가입 확인에서 막는다", async ({ page, context, request }) => {
+    await request.get(`${FAKE}?as=newcomer`);
+    await page.goto("/auth/login");
+    await expect(page.getByRole("heading", { name: "시작하기 전에 확인해 주세요" })).toBeVisible();
+    await context.setExtraHTTPHeaders({ "x-vercel-ip-country": "GB" });
+    for (const box of await page.getByRole("checkbox").all()) await box.check();
+    await page.getByRole("button", { name: "확인하고 시작하기" }).click();
+    await expect(page.getByRole("alert").getByText("아직 가입할 수 없습니다.")).toBeVisible();
+  });
+
+  test("이미 쓰던 계정은 그대로 로그인한다", async ({ page, context, request }) => {
+    await request.get(FAKE);
+    await context.setExtraHTTPHeaders({ "x-vercel-ip-country": "FR" });
+    await page.goto("/auth/login");
+    await expect(page.getByRole("heading", { name: "내 단어 1개" })).toBeVisible();
+  });
+});
+
 test("첫 화면 맨 아래에서 약관과 처리방침을 연다", async ({ page }) => {
   for (const name of ["이용약관", "개인정보 처리방침"]) {
     await page.goto("/");
