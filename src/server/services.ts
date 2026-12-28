@@ -3,6 +3,7 @@ import { demoGenerator, demoSpeech, memoryRepository, unlimitedUsage } from "@/a
 import { connectGemini } from "@/adapters/gemini/client";
 import { geminiGenerator } from "@/adapters/gemini/generator";
 import { geminiSpeech } from "@/adapters/gemini/speech";
+import { googleSpeech } from "@/adapters/google/speech";
 import { krdictDictionary } from "@/adapters/krdict";
 import { selectAssessor } from "@/adapters/pronunciation";
 import { connect } from "@/adapters/supabase/client";
@@ -10,7 +11,7 @@ import { supabaseAccounts, supabaseConsents, supabaseRepository, supabaseUsageMe
 import type { ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
 import { isBlockedCountry } from "@/core/region";
-import type { Accounts, Consents, Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
+import type { Accounts, Consents, Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, UsageMeter, WordGenerator, WordSpeech } from "@/core/ports";
 import type { Account, AccountStatus } from "@/core/types";
 import { requestAuth, signedInAccount } from "./auth";
 import { handle } from "./http";
@@ -21,7 +22,9 @@ export type Services = {
   usage: UsageMeter;
   dictionary: Dictionary | null;
   generator: WordGenerator | null;
+  /** 예문 음성 */
   speech: SpeechSynthesizer | null;
+  wordSpeech: WordSpeech | null;
   assessor: PronunciationAssessor | null;
   /** 녹음을 보내는 데 동의했는지 */
   recording: boolean;
@@ -57,6 +60,7 @@ function build(): Shared {
       dictionary: null,
       generator: demoGenerator,
       speech: demoSpeech,
+      wordSpeech: demoSpeech,
       assessor: selectAssessor("fake", { gemini: null, azure: null }),
     };
   }
@@ -72,11 +76,13 @@ function build(): Shared {
       krdict: limit("KRDICT_DAILY_LIMIT", 1000),
       gemini_text: limit("GEMINI_TEXT_DAILY_LIMIT", 200),
       gemini_tts: limit("GEMINI_TTS_DAILY_LIMIT", 50),
+      google_tts: limit("GOOGLE_TTS_DAILY_LIMIT", 200),
       pronunciation: limit("PRONUNCIATION_DAILY_LIMIT", 200),
     }),
     dictionary: env.KRDICT_API_KEY ? krdictDictionary(env.KRDICT_API_KEY) : null,
     generator: gemini && geminiGenerator(gemini),
     speech: gemini && geminiSpeech(gemini),
+    wordSpeech: env.GOOGLE_TTS_API_KEY ? googleSpeech(env.GOOGLE_TTS_API_KEY, env.GOOGLE_TTS_VOICE || "ja-JP-Chirp3-HD-Kore") : null,
     assessor: selectAssessor(env.PRONUNCIATION_PROVIDER || (azure ? "azure" : "gemini"), { gemini, azure }),
   };
 }
@@ -100,11 +106,11 @@ export async function requireAccount(): Promise<Account> {
 /** 화면에 알려 줄 계정 상태 */
 export async function accountStatus(): Promise<AccountStatus> {
   const auth = await requestAuth();
-  if (!auth) return { enabled: false, email: null, agreed: true, recording: isDemo() };
+  if (!auth) return { enabled: false, email: null, agreed: true, recording: isDemo(), cloudVoice: isDemo() };
   const account = await signedInAccount(auth);
-  if (!account) return { enabled: true, email: null, agreed: false, recording: false };
+  if (!account) return { enabled: true, email: null, agreed: false, recording: false, cloudVoice: false };
   const kinds = await shared().consents.list(account.id);
-  return { enabled: true, email: account.email, agreed: kinds.includes("signup"), recording: kinds.includes("recording") };
+  return { enabled: true, email: account.email, agreed: kinds.includes("signup"), recording: kinds.includes("recording"), cloudVoice: shared().wordSpeech !== null };
 }
 
 /** 가입 확인을 마쳤는지 보고, 동의한 것을 돌려준다. */
@@ -151,9 +157,9 @@ export async function withdraw(userId: string): Promise<void> {
 export const signedIn = (run: (s: Services) => Promise<Response>): Promise<Response> =>
   handle(async () => {
     const account = await requireAccount();
-    const { repoFor, assessor, usage, dictionary, generator, speech } = shared();
+    const { repoFor, assessor, usage, dictionary, generator, speech, wordSpeech } = shared();
     const kinds = await requireSignup(account.id);
-    const res = await run({ usage, dictionary, generator, speech, assessor, repo: repoFor(account.id), recording: kinds.includes("recording") });
+    const res = await run({ usage, dictionary, generator, speech, wordSpeech, assessor, repo: repoFor(account.id), recording: kinds.includes("recording") });
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   });

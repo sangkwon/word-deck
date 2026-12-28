@@ -134,6 +134,28 @@ test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고,
   await expect(page.getByRole("button", { name: "散歩 さんぽ 산포 산책" })).toBeVisible();
 });
 
+test("설정에서 클라우드 음성을 고르면 단어를 저장된 음성으로 읽는다", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("response", (r) => /\/api\/words\/[^/]+\/audio$/.test(r.url()) && asked.push(`${r.status()} ${r.headers()["content-type"]}`));
+  await page.goto("/");
+  const listen = page.getByRole("button", { name: "散歩 발음 듣기" });
+  await listen.click();
+  await page.waitForTimeout(300);
+  expect(asked).toEqual([]);
+
+  await page.getByRole("link", { name: "설정" }).click();
+  await page.getByRole("button", { name: "클라우드 음성" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "클라우드 음성" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "단어장", exact: true }).click();
+  await listen.click();
+  await expect.poll(() => asked).toEqual(["200 audio/wav"]);
+  // 한 번 받은 음성은 다시 받지 않는다.
+  await listen.click();
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(1);
+});
+
 test("테마는 기기 설정을 따르고, 설정에서 바꾸면 바로 바뀌고 기억된다", async ({ page }) => {
   const LIGHT = "rgb(255, 255, 255)";
   const DARK = "rgb(28, 22, 21)";

@@ -24,8 +24,14 @@ export type RawExample = {
 };
 
 export interface SpeechSynthesizer {
-  /** WAV 파일 전체를 돌려준다. */
+  /** 음성 파일 전체를 돌려준다. */
   synthesize(text: string): Promise<Uint8Array>;
+}
+
+/** 단어 하나를 읽는 음성 */
+export interface WordSpeech extends SpeechSynthesizer {
+  /** 목소리 이름. 바꾸면 저장해 둔 음성을 쓰지 않고 새로 만든다. */
+  voice: string;
 }
 
 export type AssessInput = {
@@ -84,6 +90,9 @@ export interface Repository {
   getExample(id: string): Promise<Example | null>;
   loadAudio(exampleId: string): Promise<Uint8Array | null>;
   saveAudio(exampleId: string, wav: Uint8Array): Promise<void>;
+  /** version은 무엇을 어떤 목소리로 읽었는지 나타낸다. 저장할 때와 다르면 null */
+  loadWordAudio(wordId: string, version: string): Promise<Uint8Array | null>;
+  saveWordAudio(wordId: string, version: string, audio: Uint8Array): Promise<void>;
   /** 내 단어와 예문이 아니면 AppError("not_found") */
   addQuizAttempt(attempt: QuizAttempt): Promise<void>;
   addReadingAttempt(exampleId: string, result: AssessResult): Promise<void>;
@@ -110,7 +119,7 @@ export interface Accounts {
   delete(userId: string): Promise<void>;
 }
 
-export type MeteredService = "krdict" | "gemini_text" | "gemini_tts" | "pronunciation";
+export type MeteredService = "krdict" | "gemini_text" | "gemini_tts" | "google_tts" | "pronunciation";
 
 /** 외부 서비스의 하루 호출 수를 센다. 한도를 넘으면 AppError("rate_limited") */
 export interface UsageMeter {

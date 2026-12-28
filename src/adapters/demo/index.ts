@@ -1,6 +1,6 @@
 import { AppError } from "@/core/errors";
 import { STUDY_LANG } from "@/core/lang";
-import type { CachedLookup, Repository, SpeechSynthesizer, UsageMeter, WordGenerator } from "@/core/ports";
+import type { CachedLookup, Repository, UsageMeter, WordGenerator, WordSpeech } from "@/core/ports";
 import { encodeWav } from "@/core/reading/wav";
 import type { Example, NewExample, NewWord, Word } from "@/core/types";
 import { demoDictionary, demoMemos, seedWords } from "./data";
@@ -75,6 +75,8 @@ export function memoryRepository(): Repository {
       const e = find(id);
       if (e) e.hasAudio = true;
     },
+    loadWordAudio: async (id, version) => audio.get(`${id}\n${version}`) ?? null,
+    saveWordAudio: async (id, version, data) => void audio.set(`${id}\n${version}`, data),
     addQuizAttempt: async () => {},
     addReadingAttempt: async () => {},
     getLookup: async (q) => lookups.get(q) ?? null,
@@ -98,7 +100,8 @@ export const demoGenerator: WordGenerator = {
 };
 
 /** 말소리 대신 음절처럼 끊기는 신호음을 만든다. */
-export const demoSpeech: SpeechSynthesizer = {
+export const demoSpeech: WordSpeech = {
+  voice: "demo",
   synthesize: async (text) => {
     const rate = 24_000;
     const samples = new Float32Array(Math.round(rate * Math.min(6, text.length * 0.16)));

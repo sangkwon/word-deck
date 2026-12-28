@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useGuest } from "@/client/account";
 import { useQuiz } from "@/client/quiz";
-import { speak } from "@/client/sound";
+import { playWord } from "@/client/sound";
 import { EmptyNotice, SpeakerIcon } from "@/client/ui";
 import { WithWords } from "@/client/words-context";
 import { makeWordQuiz } from "@/core/quiz/quiz";
@@ -43,7 +43,7 @@ function Quiz({ words, mode, setMode }: { words: Word[]; mode: Mode; setMode: (m
                 </div>
               </>
             )}
-            <button type="button" className="btn pill outline" onClick={() => speak(word.reading)}>
+            <button type="button" className="btn pill outline" onClick={() => playWord(word)}>
               <SpeakerIcon />
               {mode === "sound" && !done ? "소리 듣기" : "발음 듣기"}
             </button>
