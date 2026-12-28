@@ -51,7 +51,7 @@ test("돌아온 주소를 두 번 불러도 로그인이 유지된다", async ({
 
 test("로그인하지 못하면 까닭을 알려 준다", async ({ page }) => {
   await page.goto("/auth/callback?error=access_denied&error_code=signup_disabled");
-  await expect(page.getByRole("alert").getByText("등록된 계정만 로그인할 수 있습니다.")).toBeVisible();
+  await expect(page.getByRole("alert").getByText("지금은 새로 가입할 수 없습니다. 이미 가입한 계정으로 로그인해 주세요.")).toBeVisible();
   await expect(page).toHaveURL("/");
   await page.goto("/auth/callback?code=wrong");
   await expect(page.getByText("로그인하지 못했습니다.")).toBeVisible();

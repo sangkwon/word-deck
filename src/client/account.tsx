@@ -103,7 +103,7 @@ export function GoogleButton() {
 }
 
 const PROBLEMS: Record<string, string> = {
-  denied: "등록된 계정만 로그인할 수 있습니다.",
+  denied: "지금은 새로 가입할 수 없습니다. 이미 가입한 계정으로 로그인해 주세요.",
   failed: "로그인하지 못했습니다. 다시 해 주세요.",
 };
 
