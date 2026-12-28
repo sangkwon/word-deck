@@ -5,6 +5,7 @@ import { kanaToHangul, pronunciationOf } from "@/core/pronunciation-ko";
 import type { Word, WordEdit } from "@/core/types";
 import { meaningsOf } from "@/core/words/senses";
 import { toHiragana } from "@/core/text";
+import { shuffle } from "@/core/quiz/quiz";
 import { searchWords } from "@/core/words/search";
 import { MAX_MEMO, MAX_QUERY } from "@/core/words/validate";
 import { useGuest } from "./account";
@@ -36,6 +37,8 @@ export function Wordbook({ words }: { words: Word[] }) {
   const [cover, setCover] = useState<Cover | null>(null);
   // 가린 동안 눌러서 답을 본 단어
   const [revealed, setRevealed] = useState(NONE);
+  // 섞은 순서대로 늘어놓은 단어 id. 저장하지 않으므로 새로 고치거나 다른 화면에 다녀오면 원래 순서다.
+  const [order, setOrder] = useState<string[] | null>(null);
   const { setHidden } = useWords();
   const guest = useGuest();
   const { showHangul } = useSettings();
@@ -43,9 +46,10 @@ export function Wordbook({ words }: { words: Word[] }) {
   // 바꾸면 찾는 칸이 처음 상태로 돌아간다.
   const [visit, setVisit] = useState(0);
   const searching = query.trim() !== "";
-  const matched = searchWords(words, query);
+  const ordered = order ? inOrder(words, order) : words;
+  const matched = searchWords(ordered, query);
   const hiddenCount = matched.filter((w) => w.hidden).length;
-  const list = words.filter((w) => w.hidden === showHidden);
+  const list = ordered.filter((w) => w.hidden === showHidden);
   const shown = matched.filter((w) => w.hidden === showHidden);
   // 찾는 단어가 목록에 없으면 보던 단어를 그대로 둔다.
   const pick = (from: Word[]) => from.find((w) => w.id === selected) ?? from[0];
@@ -55,6 +59,11 @@ export function Wordbook({ words }: { words: Word[] }) {
   const switchCover = (next: Cover | null) => {
     setCover(next);
     setRevealed(NONE);
+  };
+  const toggleShuffle = () => {
+    setOrder(order ? null : shuffle(words.map((w) => w.id)));
+    // 섞으면 처음부터 다시 떠올려 볼 수 있게, 봤던 답을 가린다.
+    if (!order) setRevealed(NONE);
   };
 
   useEffect(() => {
@@ -135,12 +144,15 @@ export function Wordbook({ words }: { words: Word[] }) {
             )}
           </div>
           {shown.length > 0 && (
-            <div className="covers" role="group" aria-label="가리고 외우기">
+            <div className="covers" role="group" aria-label="외우기">
               {COVERS.map(([side, label]) => (
                 <button key={side} type="button" className="toggle" aria-pressed={cover === side} onClick={() => switchCover(cover === side ? null : side)}>
                   {label} 가리기
                 </button>
               ))}
+              <button type="button" className="toggle" aria-pressed={order !== null} onClick={toggleShuffle}>
+                순서 섞기
+              </button>
               {cover && <span className="covers-hint">단어를 누르면 답이 보입니다.</span>}
             </div>
           )}
@@ -231,6 +243,12 @@ export function Wordbook({ words }: { words: Word[] }) {
       </section>
     </main>
   );
+}
+
+/** 섞은 순서로 놓는다. 섞은 뒤에 추가한 단어는 맨 위에 온다. */
+function inOrder(words: Word[], order: string[]) {
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return [...words].sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
 }
 
 /** 올해 추가한 단어는 월과 일만, 그 전이면 연도까지 */
