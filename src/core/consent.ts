@@ -1,5 +1,5 @@
 /** 약관, 처리방침, 동의 내용을 바꾸면 올린다. 값이 바뀌면 모두에게 다시 확인받는다. 날짜(적용일)로 시작하고, 같은 날 또 바꾸면 뒤에 번호를 붙인다. */
-export const CONSENT_VERSION = "2026-12-28-3";
+export const CONSENT_VERSION = "2026-12-28-4";
 /** 약관과 처리방침을 적용하는 날 */
 export const effectiveDate = (version: string = CONSENT_VERSION): string => {
   const [year, month, day] = version.split("-").map(Number);

@@ -277,6 +277,9 @@ export const supabaseConsents = (db: SupabaseClient): Consents => ({
     const rows = await run(db.from("consents").select("kind").eq("user_id", user_id).eq("version", CONSENT_VERSION));
     return (rows ?? []).map((r) => r.kind as ConsentKind);
   },
+  async ever(user_id) {
+    return !!(await run(db.from("consents").select("kind").eq("user_id", user_id).limit(1)))?.length;
+  },
   async save(user_id, kind) {
     await run(db.from("consents").upsert({ user_id, kind, version: CONSENT_VERSION }, { onConflict: "user_id,kind,version", ignoreDuplicates: true }));
   },

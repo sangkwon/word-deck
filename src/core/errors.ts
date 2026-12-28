@@ -3,6 +3,7 @@ export type AppErrorCode =
   | "login_required"
   | "consent_required"
   | "recording_consent_required"
+  | "region_blocked"
   | "not_found"
   | "duplicate"
   | "in_progress"

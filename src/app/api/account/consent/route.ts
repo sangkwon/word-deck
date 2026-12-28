@@ -2,7 +2,7 @@ import { isFullConsent } from "@/core/consent";
 import { AppError } from "@/core/errors";
 import { requestAuth } from "@/server/auth";
 import { handle, readJson } from "@/server/http";
-import { agree, decline, requireAccount } from "@/server/services";
+import { agree, decline, isSignupBlocked, requireAccount } from "@/server/services";
 
 const done = () => new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
 
@@ -11,6 +11,7 @@ export const POST = (req: Request) =>
   handle(async () => {
     const { id } = await requireAccount();
     if (!isFullConsent(await readJson(req))) throw new AppError("invalid_input", "모든 항목을 확인해 주세요. 내용이 바뀌었으면 화면을 새로 고쳐 주세요.");
+    if (await isSignupBlocked(req, id)) throw new AppError("region_blocked");
     await agree(id);
     return done();
   });

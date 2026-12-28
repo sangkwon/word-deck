@@ -56,7 +56,7 @@ function ConsentForm({ checked, setChecked }: { checked: ReadonlySet<ConsentItem
     <main className="pane doc">
       <h1>시작하기 전에 확인해 주세요</h1>
       <p>
-        <span className="account-email">{account?.email}</span> 계정으로 로그인했습니다. 아래 네 가지를 모두 확인해야 단어장을 쓸 수 있습니다. 유럽경제지역, 스위스, 영국에서는 아직 쓸 수 없습니다.
+        <span className="account-email">{account?.email}</span> 계정으로 로그인했습니다. 아래 네 가지를 모두 확인해야 단어장을 쓸 수 있습니다. 유럽경제지역, 스위스, 영국에서는 아직 가입할 수 없습니다.
       </p>
       <form onSubmit={submit}>
         {check("adult", <b>만 18세 이상입니다.</b>)}
