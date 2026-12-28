@@ -4,7 +4,10 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { guestWords } from "@/core/samples";
 import type { Candidate, Word, WordEdit, WordSource } from "@/core/types";
 import { useAccount, useGuest, useNeedsConsent } from "./account";
-import { api, messageOf } from "./api";
+import { api, ApiFailure, messageOf } from "./api";
+
+/** 다른 화면이나 새로고침 전에 시작한 예문이 끝났는지 묻는 간격(밀리초) */
+const CHECK_EVERY = 3_000;
 
 type Store = {
   words: Word[] | null;
@@ -19,7 +22,7 @@ type Store = {
   makeMemo: (id: string) => Promise<string>;
   /** 메모를 만드는 중인 단어 */
   memoing: ReadonlySet<string>;
-  /** 예문을 만드는 중인 단어 */
+  /** 예문을 만드는 중인 단어. 새로고침 전에 시작한 것도 들어간다 */
   making: ReadonlySet<string>;
   makeExamples: (id: string) => Promise<void>;
 };
@@ -49,7 +52,7 @@ export function WordsProvider({ children }: { children: ReactNode }) {
 function MyWords({ children }: { children: ReactNode }) {
   const [words, setWords] = useState<Word[] | null>(null);
   const [error, setError] = useState("");
-  const [making, setMaking] = useState<ReadonlySet<string>>(new Set());
+  const [requested, setRequested] = useState<ReadonlySet<string>>(new Set());
   const [memoing, setMemoing] = useState<ReadonlySet<string>>(new Set());
 
   const load = useCallback(() => api.words().then(setWords, (e) => setError(messageOf(e))), []);
@@ -59,15 +62,28 @@ function MyWords({ children }: { children: ReactNode }) {
     setWords((list) => list?.map((w) => (w.id === id ? { ...w, ...change } : w)) ?? null);
   }, []);
 
+  const elsewhere = (words ?? []).filter((w) => w.examplesStatus === "making" && !requested.has(w.id)).map((w) => w.id).join();
+  useEffect(() => {
+    if (!elsewhere) return;
+    const check = (id: string) =>
+      api.word(id).then(
+        ({ examples, examplesStatus }) => examplesStatus !== "making" && patch(id, { examples, examplesStatus }),
+        (e) => e instanceof ApiFailure && e.code === "not_found" && setWords((list) => list?.filter((w) => w.id !== id) ?? null),
+      );
+    const timer = setInterval(() => elsewhere.split(",").forEach((id) => void check(id)), CHECK_EVERY);
+    return () => clearInterval(timer);
+  }, [elsewhere, patch]);
+  const making = useMemo(() => new Set([...requested, ...elsewhere.split(",").filter(Boolean)]), [requested, elsewhere]);
+
   const makeExamples = useCallback(
     async (id: string) => {
-      setMaking((s) => new Set(s).add(id));
+      setRequested((s) => new Set(s).add(id));
       try {
         patch(id, { examples: await api.makeExamples(id), examplesStatus: "ready" });
-      } catch {
-        patch(id, { examplesStatus: "failed" });
+      } catch (e) {
+        patch(id, { examplesStatus: e instanceof ApiFailure && e.code === "in_progress" ? "making" : "failed" });
       } finally {
-        setMaking((s) => new Set([...s].filter((x) => x !== id)));
+        setRequested((s) => new Set([...s].filter((x) => x !== id)));
       }
     },
     [patch],

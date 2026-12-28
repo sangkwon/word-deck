@@ -8,6 +8,8 @@ export async function editWord(id: string, input: { [K in keyof WordEdit]?: unkn
   const word = await repo.getWord(id);
   if (!word) throw new AppError("not_found");
   const edit = parseWordEdit({ ...word, ...input });
+  // 만드는 중인 예문이 바꾼 단어에 붙지 않게 한다.
+  if (edit.term !== word.term && word.examplesStatus === "making") throw new AppError("invalid_input", "예문을 만드는 중입니다. 끝난 뒤에 일본어를 바꿔 주세요.");
   // 예문이 있는데 pending이면 지난번에 예문을 지우다 실패한 것이다.
   const stale = word.examplesStatus === "pending" && word.examples.length > 0;
   await repo.editWord(id, edit, edit.term !== word.term || stale);

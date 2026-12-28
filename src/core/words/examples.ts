@@ -30,15 +30,22 @@ export function checkExample(raw: RawExample, term: string): NewExample | { reas
 }
 
 type Deps = {
-  repo: Pick<Repository, "saveExamples" | "setExamplesStatus">;
+  repo: Pick<Repository, "getWord" | "startExamples" | "saveExamples" | "setExamplesStatus">;
   usage: UsageMeter;
   generator: WordGenerator | null;
 };
 
-/** 예문을 만들어 저장한다. 형식이 틀리면 한 번만 다시 만든다. 실패해도 단어는 남는다. */
-export async function createExamples(word: Word, { repo, usage, generator }: Deps): Promise<Example[]> {
-  if (word.examples.length) return word.examples;
+/** 예문을 만들어 저장한다. 형식이 틀리면 한 번만 다시 만든다. 실패해도 단어는 남는다. 이미 만드는 중이면 AppError("in_progress") */
+export async function createExamples({ id }: Pick<Word, "id">, { repo, usage, generator }: Deps): Promise<Example[]> {
+  if (!(await repo.startExamples(id))) throw new AppError("in_progress");
   try {
+    // 앞선 요청이 방금 끝냈을 수 있으므로, 시작 표시를 한 뒤에 읽는다.
+    const word = await repo.getWord(id);
+    if (!word) throw new AppError("not_found");
+    if (word.examples.length) {
+      await repo.setExamplesStatus(id, "ready");
+      return word.examples;
+    }
     if (!generator) throw new AppError("not_configured");
     const good = new Map<string, NewExample>();
     for (let attempt = 0; attempt < 2 && good.size < EXAMPLES_PER_WORD; attempt++) {
@@ -50,9 +57,9 @@ export async function createExamples(word: Word, { repo, usage, generator }: Dep
       }
     }
     if (!good.size) throw new AppError("unavailable", "예문을 만들지 못했습니다.");
-    return await repo.saveExamples(word.id, [...good.values()]);
+    return await repo.saveExamples(id, [...good.values()]);
   } catch (e) {
-    await repo.setExamplesStatus(word.id, "failed").catch(() => {});
+    await repo.setExamplesStatus(id, "failed").catch(() => {});
     throw e;
   }
 }

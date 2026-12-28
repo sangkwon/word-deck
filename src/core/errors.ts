@@ -5,6 +5,7 @@ export type AppErrorCode =
   | "recording_consent_required"
   | "not_found"
   | "duplicate"
+  | "in_progress"
   | "not_configured"
   | "rate_limited"
   | "unavailable"

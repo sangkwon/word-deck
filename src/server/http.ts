@@ -9,6 +9,7 @@ const STATUS: Record<AppErrorCode, number> = {
   recording_consent_required: 403,
   not_found: 404,
   duplicate: 409,
+  in_progress: 409,
   rate_limited: 429,
   not_configured: 503,
   unavailable: 502,
