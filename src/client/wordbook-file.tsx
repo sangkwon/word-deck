@@ -21,6 +21,13 @@ function download(name: string, text: string) {
 /** 오늘 날짜(기기 시간). 2026-12-27 */
 const today = () => new Date().toLocaleDateString("sv-SE");
 
+/** 단어 전체를 파일로 내려받고 개수를 돌려준다. 다른 기기에서 바꾼 것까지 담도록 새로 받는다. */
+export async function exportWordbook(): Promise<number> {
+  const words = await api.words();
+  download(`word-deck-${today()}.json`, wordbookFile(words));
+  return words.length;
+}
+
 /** 설정 화면의 단어장 파일 칸. 내보내기와 가져오기 */
 export function WordbookFile() {
   const { account } = useAccount();
@@ -48,10 +55,7 @@ export function WordbookFile() {
   const exportAll = () =>
     run(async () => {
       setPicked(null);
-      // 다른 기기에서 바꾼 것까지 담도록 새로 받는다.
-      const words = await api.words();
-      download(`word-deck-${today()}.json`, wordbookFile(words));
-      setMessage(`단어 ${words.length}개를 파일로 내보냈습니다.`);
+      setMessage(`단어 ${await exportWordbook()}개를 파일로 내보냈습니다.`);
     });
 
   const pick = (file: File) =>
