@@ -198,6 +198,12 @@ test("탈퇴하면 데이터와 계정을 지우고 로그아웃한다", async (
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `탈퇴 ${width}px`).toBeLessThanOrEqual(0);
   }
+  // 떠나기 전에 단어장을 바로 내려받을 수 있다.
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "단어장 내려받기" }).click();
+  expect(readFileSync(await (await saving).path(), "utf8")).toContain("鍵");
+  await expect(page.getByText("단어 1개를 파일로 내려받았습니다.")).toBeVisible();
+
   const submit = page.getByRole("button", { name: "탈퇴하고 모두 지우기" });
   await expect(submit).toBeDisabled();
   await page.getByRole("checkbox").check();

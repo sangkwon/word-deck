@@ -292,6 +292,9 @@ rt { font-family: var(--font-sans), sans-serif; font-size: max(14px, 0.34em); fo
 .consent-check input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--accent); }
 .consent-detail { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px 12px; margin: 0; padding: 16px 18px; border-radius: 10px; background: var(--blush); font-size: 15px; }
 .withdraw-detail { margin: 16px 0; }
+.withdraw-backup { margin: 24px 0; }
+.withdraw-backup h2 { margin-top: 0; }
+.withdraw-backup .btn { margin-top: 12px; }
 .consent-detail dt { font-weight: 600; }
 .consent-detail dd { margin: 0; }
 .recording-consent { padding: 20px; border-radius: 10px; background: var(--bg); word-break: keep-all; }
