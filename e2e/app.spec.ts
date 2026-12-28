@@ -120,7 +120,7 @@ test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고,
   await page.reload();
   await expect(toggle).not.toBeChecked();
 
-  await page.getByRole("link", { name: "단어장" }).click();
+  await page.getByRole("link", { name: "단어장", exact: true }).click();
   await page.getByLabel("단어 찾기").fill("산책");
   await page.getByRole("button", { name: "사전 검색" }).click();
   await expect(page.getByRole("list", { name: "사전에서 찾은 단어" })).toBeVisible();
@@ -130,7 +130,7 @@ test("설정에서 한글 발음을 끄면 모든 단어 표시에서 빠지고,
 
   await page.getByRole("link", { name: "설정" }).click();
   await toggle.click();
-  await page.getByRole("link", { name: "단어장" }).click();
+  await page.getByRole("link", { name: "단어장", exact: true }).click();
   await expect(page.getByRole("button", { name: "散歩 さんぽ 산포 산책" })).toBeVisible();
 });
 
@@ -298,6 +298,21 @@ test("단어장에 없는 말은 같은 칸에서 사전을 찾아 바로 추가
   await page.getByRole("button", { name: "삭제하기" }).click();
   await page.getByLabel("단어 찾기").fill("");
   await expect(page.getByRole("heading", { name: "내 단어 5개", exact: true })).toBeVisible();
+});
+
+test("로고와 앱 이름을 누르면 첫 화면을 새로 불러온다", async ({ page }) => {
+  const brand = page.getByRole("link", { name: "일본어 단어장", exact: true });
+  for (const path of ["/", "/quiz", "/settings"]) {
+    await page.goto(path);
+    await page.evaluate(() => Object.assign(window, { beforeReload: true }));
+    if (path === "/") await page.getByLabel("단어 찾기").fill("고양이");
+    // 로고 그림을 눌러도, 이름을 눌러도 된다.
+    await (path === "/" ? brand.locator("svg") : brand).click();
+    await page.waitForFunction(() => !("beforeReload" in window));
+    await expect(page).toHaveURL("/");
+    await expect(page.getByLabel("단어 찾기")).toHaveValue("");
+    await expect(page.getByRole("heading", { name: "내 단어 5개", exact: true })).toBeVisible();
+  }
 });
 
 test("검색 결과에서 단어장 첫 화면으로 돌아간다", async ({ page }) => {

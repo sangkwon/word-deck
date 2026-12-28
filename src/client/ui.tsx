@@ -36,7 +36,12 @@ export function Header({ version }: { version: string | null }) {
   return (
     <header className="header">
       <div className="brand">
-        일본어 단어장{" "}
+        {/* 앱 안에서 옮기는 Link와 달리 a는 첫 화면을 서버에서 새로 불러온다. 설치한 앱에는 새로고침 버튼이 없다. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/">
+          <Logo />
+          일본어 단어장
+        </a>
         {version && <small className="version">{version}</small>}
       </div>
       <nav aria-label="주요 화면">
@@ -69,6 +74,20 @@ export function Header({ version }: { version: string | null }) {
       </Link>
       <LoginLink />
     </header>
+  );
+}
+
+/** 탭 아이콘(src/app/icon.svg)과 같은 그림 */
+function Logo() {
+  return (
+    <svg aria-hidden="true" className="logo" width="32" height="32" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#fff1eb" />
+      <g strokeWidth="96" strokeLinecap="round" transform="translate(256 256) scale(1.16) translate(-256 -256)">
+        <path stroke="#f6b4a8" d="M106 160L181 352M256 160L331 352" />
+        <path stroke="#ea8a83" strokeOpacity=".86" d="M181 352L256 160" />
+        <path stroke="#ea8a83" strokeOpacity=".86" d="M331 352L406 160" />
+      </g>
+    </svg>
   );
 }
 
