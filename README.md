@@ -18,6 +18,7 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 단어장은 로그인해야 쓸 수 있습니다. `SUPABASE_PUBLISHABLE_KEY`가 없으면 로그인할 수 없고, 단어장도 열리지 않습니다.
 
 1. [Google Cloud](https://console.cloud.google.com/auth/clients)에서 웹 애플리케이션 클라이언트를 만들고, 승인된 리디렉션 URI에 `https://<Supabase 프로젝트>.supabase.co/auth/v1/callback`을 넣습니다.
+   연령대를 확인하려면 같은 프로젝트에서 People API를 켜고, 데이터 액세스에 `https://www.googleapis.com/auth/profile.agerange.read`(민감하지 않은 범위)를 추가합니다. 켜지 않으면 본인이 체크한 것으로만 받습니다.
 2. Supabase의 Authentication > Sign In / Providers에서 Google을 켜고 클라이언트 ID와 보안 비밀을 넣습니다.
 3. Authentication > URL Configuration에서 Site URL에 배포 주소를, Redirect URLs에 `<배포 주소>/auth/callback`을 넣습니다.
 4. 처음 로그인하면 연령(만 18세 이상), 이용약관, 처리방침, Google 전달을 확인해야 단어장이 열립니다.
@@ -38,7 +39,7 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 | 위치 | 내용 |
 | --- | --- |
 | Supabase | 단어, 예문과 예문 음성, 퀴즈 기록, 따라 읽기 결과(들린 소리 포함), 사전 검색어와 결과, 날짜별 외부 API 호출 수, 확인하고 동의한 시각과 버전 |
-| Supabase(로그인한 경우) | Google 계정의 이메일, 이름, 프로필 사진 주소, 로그인 시각과 IP 주소, 브라우저 종류. 비밀번호는 받지 않습니다 |
+| Supabase(로그인한 경우) | Google 계정의 이메일, 이름, 프로필 사진 주소, 로그인 시각과 IP 주소, 브라우저 종류. 비밀번호는 받지 않습니다. 연령대는 로그인할 때 확인만 하고 저장하지 않습니다 |
 | 브라우저(쿠키) | 로그인 정보. 로그아웃하면 지웁니다 |
 | 브라우저(localStorage) | 가나 글자판을 켰는지 여부, 화면 테마와 단어 표시 설정 |
 

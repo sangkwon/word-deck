@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { CONTACT } from "@/core/consent";
 import type { AccountStatus } from "@/core/types";
 import { api, messageOf } from "./api";
 
@@ -104,6 +105,7 @@ export function GoogleButton() {
 
 const PROBLEMS: Record<string, string> = {
   denied: "지금은 새로 가입할 수 없습니다. 이미 가입한 계정으로 로그인해 주세요.",
+  age: `Google 계정에 만 18세 미만으로 나와 로그인할 수 없습니다. 나이가 잘못 나왔거나 계정을 지우고 싶으면 ${CONTACT}으로 알려 주세요.`,
   failed: "로그인하지 못했습니다. 다시 해 주세요.",
 };
 

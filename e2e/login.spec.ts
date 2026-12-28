@@ -223,6 +223,33 @@ test("가입 확인을 마치지 않아도 탈퇴할 수 있다", async ({ page,
   expect(await (await request.get(FAKE)).json()).toHaveLength(1);
 });
 
+test.describe("연령대", () => {
+  test.afterEach(async ({ request }) => void (await request.get(FAKE)));
+
+  test("Google 계정이 18세 미만이면 새 계정을 지우고 막는다", async ({ page, context, request }) => {
+    await request.get(`${FAKE}?as=newcomer&age=LESS_THAN_EIGHTEEN`);
+    await page.goto("/auth/login");
+    await expect(page.getByRole("alert").getByText("만 18세 미만으로 나와")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "예시 단어 8개" })).toBeVisible();
+    expect(await context.cookies()).toHaveLength(0);
+    expect(await (await request.get(FAKE)).json()).toHaveLength(1);
+  });
+
+  test("이미 쓰던 계정은 막기만 하고 지우지 않는다", async ({ page, context, request }) => {
+    await request.get(`${FAKE}?age=LESS_THAN_EIGHTEEN`);
+    await page.goto("/auth/login");
+    await expect(page.getByRole("alert").getByText("만 18세 미만으로 나와")).toBeVisible();
+    expect(await context.cookies()).toHaveLength(0);
+    expect(await (await request.get(FAKE)).json()).toHaveLength(0);
+  });
+
+  test("18세 이상이면 그대로 로그인한다", async ({ page, request }) => {
+    await request.get(`${FAKE}?age=EIGHTEEN_TO_TWENTY`);
+    await page.goto("/auth/login");
+    await expect(page.getByRole("heading", { name: "내 단어 1개" })).toBeVisible();
+  });
+});
+
 test("첫 화면 맨 아래에서 약관과 처리방침을 연다", async ({ page }) => {
   for (const name of ["이용약관", "개인정보 처리방침"]) {
     await page.goto("/");
