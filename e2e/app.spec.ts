@@ -356,6 +356,50 @@ test("외운 단어를 감추면 목록과 퀴즈에서 빠지고, 다시 꺼낼
   await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
 });
 
+test("뜻이나 일본어를 가리고, 눌러서 답을 본다", async ({ page }) => {
+  await page.goto("/");
+  const row = page.locator(".words li").filter({ hasText: "散歩" });
+  const term = row.getByText("散歩", { exact: true });
+  const reading = row.getByText("さんぽ");
+  const hangul = row.getByText("산포");
+  const meaning = row.getByText("산책");
+  const detail = page.getByLabel("선택한 단어");
+  const coverMeaning = page.getByRole("button", { name: "뜻 가리기" });
+  const coverTerm = page.getByRole("button", { name: "일본어 가리기" });
+
+  await coverMeaning.click();
+  await expect(term).toBeVisible();
+  await expect(reading).toBeVisible();
+  await expect(meaning).toBeHidden();
+  // 옆에 열린 단어도 답을 보여 주지 않는다.
+  await expect(detail.locator(".detail-term")).toHaveCount(0);
+
+  // 누른 단어만 답이 보이고, 폰에서는 목록에 머문다.
+  await row.locator(".row").click();
+  await expect(meaning).toBeVisible();
+  await expect(page.locator(".words .covered")).toHaveCount(4);
+  if (isPhone()) {
+    await expect(detail).toBeHidden();
+    await row.locator(".row").click();
+    await expect(detail.locator(".detail-term")).toHaveText("散歩");
+    await page.goBack();
+    await expect(meaning).toBeVisible();
+  } else await expect(detail.locator(".detail-term")).toHaveText("散歩");
+
+  // 반대쪽을 가리면 읽기와 한글 발음, 소리도 함께 막고, 봤던 답도 다시 가린다.
+  await coverTerm.click();
+  await expect(coverMeaning).toHaveAttribute("aria-pressed", "false");
+  await expect(meaning).toBeVisible();
+  for (const answer of [term, reading, hangul]) await expect(answer).toBeHidden();
+  await expect(row.getByRole("button", { name: "발음 듣기" })).toBeDisabled();
+  await row.locator(".row").click();
+  for (const answer of [term, reading, hangul]) await expect(answer).toBeVisible();
+  await expect(row.getByRole("button", { name: "散歩 발음 듣기" })).toBeEnabled();
+
+  await coverTerm.click();
+  await expect(page.locator(".words .covered")).toHaveCount(0);
+});
+
 test("단어장에서 뜻, 표기, 읽기로 찾는다", async ({ page }) => {
   await page.goto("/");
   const search = page.getByLabel("단어 찾기");
