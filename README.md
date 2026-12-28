@@ -20,8 +20,8 @@ DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 �
 1. [Google Cloud](https://console.cloud.google.com/auth/clients)에서 웹 애플리케이션 클라이언트를 만들고, 승인된 리디렉션 URI에 `https://<Supabase 프로젝트>.supabase.co/auth/v1/callback`을 넣습니다.
 2. Supabase의 Authentication > Sign In / Providers에서 Google을 켜고 클라이언트 ID와 보안 비밀을 넣습니다.
 3. Authentication > URL Configuration에서 Site URL에 배포 주소를, Redirect URLs에 `<배포 주소>/auth/callback`을 넣습니다.
-4. 처음 로그인하면 연령(만 18세 이상), 처리방침, Google 전달을 확인해야 단어장이 열립니다.
-5. 쓸 사람이 한 번씩 로그인한 뒤, 2번 화면의 'Allow new users to sign up'을 끕니다. 켜 두면 Google 계정이 있는 누구나 들어올 수 있습니다.
+4. 처음 로그인하면 연령(만 18세 이상), 이용약관, 처리방침, Google 전달을 확인해야 단어장이 열립니다.
+5. 2번 화면의 'Allow new users to sign up'이 켜져 있으면 Google 계정이 있는 누구나 가입할 수 있습니다. 끄면 이미 가입한 사람만 로그인할 수 있습니다. 'Allow anonymous sign-ins'는 쓰지 않으므로 꺼 둡니다.
 
 ## 개인정보
 
