@@ -131,7 +131,7 @@ async function isMember(userId: string): Promise<boolean> {
 
 /** 가입을 받지 않는 나라에서 온 새 계정인지. 이미 쓰던 계정은 그 나라에 가 있어도 막지 않는다. */
 export async function isSignupBlocked(req: Request, userId: string): Promise<boolean> {
-  // 접속한 IP 주소로 Vercel이 붙인다. 이용자가 보낸 값은 덮어쓴다. 저장하지 않는다.
+  // 접속한 IP 주소로 Vercel이 붙인다. 저장하지 않는다.
   return isBlockedCountry(req.headers.get("x-vercel-ip-country")) && !(await isMember(userId));
 }
 
