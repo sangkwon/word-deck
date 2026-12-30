@@ -66,7 +66,7 @@ const MEMO = `당신은 한국인 학습자를 위한 일본어 교사입니다.
 会います → 기본형: 会う (あう). ~를 만나다 = ~に会う (を 아님)`;
 
 /** 사전 검색은 사람이 보며 기다리므로, 이만큼(밀리초) 답이 없으면 다음 모델에도 묻는다. */
-const FIND_PATIENCE = 4_000;
+const FIND_PATIENCE = 1_000;
 
 const describe = (senses: Sense[]) => senses.map((s) => `${s.meaningKo} [${POS_KO[s.pos]}]`);
 

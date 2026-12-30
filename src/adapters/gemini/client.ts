@@ -26,6 +26,8 @@ function toAppError(cause: unknown): AppError {
 }
 
 const COOLDOWN = 3 * 60_000;
+/** 이만큼(밀리초) 답이 없는 모델은 붐비는 것으로 본다. 다음 모델을 부르는 때(patience)보다 길어야 멀쩡한 모델을 미루지 않는다. */
+const SLOW = 4_000;
 /** 방금 실패한 모델은 잠시 뒤로 미뤄, 부를 때마다 시간 초과를 기다리지 않게 한다. */
 const busyUntil = new Map<string, number>();
 const byAvailability = (models: string[]) => {
@@ -65,17 +67,21 @@ export function withModels<T>(models: string[], run: (model: string, signal: Abo
       if (patience && queue.length) {
         timer = setTimeout(() => {
           console.warn(`Gemini ${model} 응답이 늦어 다음 모델도 부름`);
-          setBusy(model);
           next();
         }, patience);
       }
+      const slow = setTimeout(() => {
+        if (patience && !done) setBusy(model);
+      }, SLOW);
       run(model, others.signal).then(
         (value) => {
+          clearTimeout(slow);
           if (done) return;
           busyUntil.delete(model);
           finish(() => resolve({ value, model }));
         },
         (e) => {
+          clearTimeout(slow);
           waiting--;
           if (done) return;
           const error = toAppError(e);
