@@ -243,6 +243,7 @@ test("설정의 정보에서 사전 출처와 라이선스 전문을 볼 수 있
 
   await about.getByRole("link", { name: "오픈소스 라이선스" }).click();
   await expect(page.getByRole("heading", { name: "오픈소스 라이선스" })).toBeVisible();
+  for (const name of ["한국어기초사전", "JMdict", "jmdict-ko", "wordfreq"]) await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   for (const summary of await page.locator(".licenses summary").all()) await summary.click();
   await expect(page.getByText("Copyright (c) 2026 Sangkwon Kim")).toBeVisible();
   await expect(page.getByText("Copyright (c) Meta Platforms, Inc.")).toBeVisible();
