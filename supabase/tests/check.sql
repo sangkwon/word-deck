@@ -9,6 +9,19 @@ do $$ begin
   assert not has_function_privilege('anon', 'public.consume_api_call(text, int)', 'execute'), '공개 키로 함수를 부를 수 있음';
 end $$;
 
+-- 사전을 바꾸는 계정은 사전 표만 만질 수 있다.
+do $$ begin
+  assert not exists (
+    select from pg_class c where c.relnamespace in ('public'::regnamespace, 'auth'::regnamespace, 'storage'::regnamespace) and c.relkind = 'r'
+      and c.oid <> 'public.dictionary'::regclass and has_table_privilege('dictionary_loader', c.oid, 'select, insert, update, delete')), '사전 계정이 다른 표에 접근할 수 있음';
+  assert not has_function_privilege('dictionary_loader', 'public.consume_api_call(text, int)', 'execute'), '사전 계정이 함수를 부를 수 있음';
+end $$;
+set role dictionary_loader;
+insert into public.dictionary (lang, entry, rank, term, reading, senses) values ('ja', 9, 1, '水', 'みず', '[]');
+delete from public.dictionary where lang = 'ja';
+reset role;
+do $$ begin assert not exists (select from dictionary), '사전 계정이 자료를 지우지 못함'; end $$;
+
 set role service_role;
 do $$
 declare w uuid; e uuid;

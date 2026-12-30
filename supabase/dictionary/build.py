@@ -5,6 +5,7 @@
 한 줄이 표 한 행이고, [항목 번호, 순위, 표기, 읽기, 뜻 목록] 모양의 JSON이다.
 """
 import collections
+import datetime
 import gzip
 import json
 import re
@@ -20,6 +21,7 @@ MAX_SENSES = 6
 MAX_GLOSSES = 3
 MAX_MEANING = 100
 MAX_TERM = 40
+MAX_AGE_DAYS = 60
 USUALLY_KANA = "주로가나"
 # 지금 쓰지 않는 뜻과 고유한 이름은 뺀다. 이런 말은 앱이 Gemini에 묻는다.
 SKIP_SENSES = {"고어", "폐어", "인명", "회사명", "제품명", "작품명", "선박명", "캐릭터"}
@@ -94,6 +96,10 @@ def main(zip_path, freq_path, out_dir):
 
     entries = collections.OrderedDict()
     with zipfile.ZipFile(zip_path) as z:
+        # 원본이 더는 갱신되지 않으면 같은 자료를 계속 넣지 말고 알린다.
+        made = datetime.datetime.strptime(json.loads(z.read("index.json"))["revision"][:10], "%Y.%m.%d").date()
+        if (datetime.date.today() - made).days > MAX_AGE_DAYS:
+            sys.exit(f"jmdict-ko가 {made} 뒤로 갱신되지 않음")
         banks = sorted((n for n in z.namelist() if n.startswith("term_bank_")), key=lambda n: int(re.search(r"\d+", n)[0]))
         for name in banks:
             for row in json.loads(z.read(name)):

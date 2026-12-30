@@ -1,0 +1,50 @@
+# 일본어 사전 자료를 매달 새것으로 바꾼다. 준비와 손으로 돌리는 법은 supabase/dictionary/README.md에 있다.
+name: 일본어 사전 갱신
+on:
+  schedule:
+    - cron: "0 18 1 * *" # 매달 2일 03:00 (한국 시간)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dictionary
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    defaults:
+      run:
+        working-directory: supabase/dictionary
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: 자료 만들기
+        run: |
+          pip install --no-deps --require-hashes --target deps -r requirements.txt
+          curl -fsSL --retry 5 -O https://github.com/kongchu2/jmdict-ko/releases/latest/download/jmdict-ko.zip
+          PYTHONPATH=deps python build.py jmdict-ko.zip deps/wordfreq/data/large_ja.msgpack.gz .
+      - name: 사전 바꾸기
+        env:
+          DATABASE_URL: ${{ secrets.DICTIONARY_DATABASE_URL }}
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: supabase-ca.crt
+        run: |
+          test -n "$DATABASE_URL" || { echo "::error::DICTIONARY_DATABASE_URL 비밀값이 없습니다."; exit 1; }
+          cat ja-*.jsonl | psql "$DATABASE_URL" -X -f load.sql
+      - name: 실패를 이슈로 알리기
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="일본어 사전 갱신 실패"
+          body="사전은 옛 자료 그대로입니다. 기록: $RUN_URL"
+          open=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"
+          else gh issue create --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"; fi
