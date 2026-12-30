@@ -237,7 +237,7 @@ a { color: var(--ink); }
 .about { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; margin: 0; padding: 16px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .about dt { font-weight: 600; }
 .about dd { margin: 0; }
-.licenses { margin-top: 20px; border-top: 1px solid var(--line); }
+.licenses { margin-top: 12px; border-top: 1px solid var(--line); }
 .licenses details { border-bottom: 1px solid var(--line); }
 .licenses summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
 .licenses small { font-size: 15px; font-weight: 400; color: var(--muted); }
