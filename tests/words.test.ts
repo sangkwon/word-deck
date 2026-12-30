@@ -73,7 +73,7 @@ describe("단어 찾기", () => {
       repo: { getLookup: async (q: string) => saved.get(q) ?? null, saveLookup: async (q: string, l: CachedLookup) => void saved.set(q, l) },
       usage: { consume: vi.fn(async () => {}) },
       dictionary: { search: vi.fn(async () => [salt]) },
-      studyDictionary: { search: vi.fn(async (): Promise<RawCandidate[]> => []) },
+      studyDictionary: { search: vi.fn(async (): Promise<RawCandidate[]> => []), suggest: async () => [] },
       generator: { findWords: vi.fn(async () => [salt]), makeExamples: vi.fn(async () => []), makeMemo: async () => "" } satisfies WordGenerator,
     };
   };

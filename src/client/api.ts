@@ -59,6 +59,9 @@ export const api = {
   words: async (): Promise<Word[]> => (await send("words")).json(),
   word: async (id: string): Promise<Word> => (await send(`words/${id}`)).json(),
   lookup: async (query: string): Promise<CachedLookup> => (await post("lookup", { query })).json(),
+  /** 치는 동안 보여 줄 사전 단어 */
+  suggest: async (query: string, signal: AbortSignal): Promise<Candidate[]> =>
+    (await send("suggest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal })).json(),
   addWord: async (w: Omit<Candidate, "meaningKo" | "pos"> & { source: WordSource }): Promise<Word> => (await post("words", w)).json(),
   deleteWord: async (id: string) => void (await send(`words/${id}`, { method: "DELETE" })),
   setHidden: async (id: string, hidden: boolean) => void (await patch(`words/${id}`, { hidden })),

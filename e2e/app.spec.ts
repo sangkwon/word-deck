@@ -634,6 +634,54 @@ test("일본어 입력: 로마자를 가나로 바꾸고, 글자판으로도 친
   await expect(pad).toBeHidden();
 });
 
+test("일본어를 치는 동안 사전 후보가 나오고, 고르면 바로 추가할 수 있다", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().endsWith("/api/suggest") && asked.push(r.postDataJSON().query));
+  await page.goto("/");
+  const input = page.getByLabel("단어 찾기");
+  const list = page.getByRole("list", { name: "사전 후보" });
+
+  // 한국어에는 나오지 않는다.
+  await input.fill("소금");
+  await page.waitForTimeout(400);
+  expect(asked).toEqual([]);
+
+  // 빨리 친 글자는 건너뛰고, 치는 중인 로마자는 뺀다.
+  await input.fill("");
+  await input.pressSequentially("shio");
+  await expect(list.getByRole("button")).toHaveText(["塩しお소금"]);
+  await expect(page.getByRole("link", { name: "JMdict", exact: true })).toBeVisible();
+  expect(asked).toEqual(["しお"]);
+
+  // 저장한 단어는 표시한다.
+  await input.fill("さん");
+  await expect(list.getByRole("button")).toHaveText(["散歩さんぽ산책저장함"]);
+
+  await input.fill("しお");
+  await expect(list.getByRole("button")).toHaveText(["塩しお소금"]);
+  await input.press("ArrowDown");
+  await expect(list.getByRole("button")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect(input).toHaveValue("塩");
+  await expect(page.getByText("맞으면 추가를 누르세요.")).toBeVisible();
+  await page.getByRole("button", { name: "塩 추가" }).click();
+  await expect(page.getByText("추가했습니다: 塩, 소금")).toBeVisible();
+
+  if (isPhone()) await page.getByRole("button", { name: "塩 しお 시오 소금" }).click();
+  await page.getByRole("button", { name: "삭제", exact: true }).click();
+  await page.getByRole("button", { name: "삭제하기" }).click();
+  await expect(page.getByRole("heading", { name: "내 단어 5개" })).toBeVisible();
+
+  // 후보를 못 받아도 조용히 넘어가고, 사전 검색은 된다.
+  await page.route("**/api/suggest", (r) => r.fulfill({ status: 502, json: { code: "unavailable" } }));
+  await input.fill("しお");
+  await page.waitForTimeout(400);
+  await expect(list).toHaveCount(0);
+  await page.getByRole("button", { name: "사전 검색" }).click();
+  await expect(page.getByRole("button", { name: "塩 추가" })).toBeVisible();
+});
+
 test("폰에서는 뒤로 가기로 목록에 돌아온다", async ({ page }) => {
   test.skip(!isPhone());
   await page.goto("/");

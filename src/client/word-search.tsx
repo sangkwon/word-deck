@@ -7,12 +7,14 @@ import { pronunciationOf } from "@/core/pronunciation-ko";
 import { detectInputLang, isKana, normalizeInput } from "@/core/text";
 import type { Candidate, Word, WordSource } from "@/core/types";
 import { newSenses, sameWord } from "@/core/words/senses";
+import { suggestPrefix } from "@/core/words/suggest";
 import { MAX_QUERY } from "@/core/words/validate";
 import { api, messageOf } from "./api";
 import { KanaPad } from "./kana-pad";
 import { filledSenses, Senses, SensesEditor } from "./senses";
 import { useSettings } from "./settings";
 import { speak } from "./sound";
+import { moveBetweenSuggestions, Suggestions, useSuggestions } from "./suggestions";
 import { BackIcon, SpeakerIcon } from "./ui";
 import { useWords } from "./words-context";
 
@@ -43,10 +45,14 @@ const padSetting = {
   },
 };
 
+/** 한 단어를 찾았을 때의 안내 */
+const foundHint = (mine: Word | undefined, c: Candidate) =>
+  !mine ? "맞으면 추가를 누르세요." : newSenses(mine, c).length ? "이미 단어장에 있는 단어입니다. 저장하지 않은 뜻이 더 있어요." : "이미 단어장에 있는 단어입니다.";
+
 /** onQuery에는 단어장을 거를 말을 준다. 치는 중인 로마자는 빠진다. */
 type Props = { words: Word[]; onQuery: (q: string) => void; onAdded: (w: Word) => void };
 
-/** 찾는 칸 하나. 치는 동안에는 단어장 목록이 걸러지고, 제출하면 사전에서 찾아 바로 추가할 수 있다. */
+/** 찾는 칸 하나. 치는 동안에는 단어장 목록이 걸러지고 일본어면 사전 후보가 나오며, 제출하면 사전에서 찾아 바로 추가할 수 있다. */
 export function WordSearch({ words, onQuery, onAdded }: Props) {
   const { add, edit: editWord } = useWords();
   const { showHangul } = useSettings();
@@ -70,6 +76,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
   // 余り로 저장한 단어는 あまり로 찾아도 같은 단어다.
   const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading) ?? words.find((w) => sameWord(w, c));
   const has = (c: Candidate) => saved(c) !== undefined;
+  const suggestions = useSuggestions(found || draft || busy ? "" : suggestPrefix(query));
   const reset = (message: string) => {
     request.current++;
     setBusy(false);
@@ -126,6 +133,15 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     }
   };
 
+  /** 후보는 뜻까지 받아 두었으므로 사전에서 다시 찾지 않고 바로 보여 준다. */
+  const choose = (c: Candidate) => {
+    const mine = saved(c);
+    change(c.term);
+    setFound({ candidates: [c], source: "jmdict" });
+    setHint(foundHint(mine, c));
+    input.current?.focus({ preventScroll: true });
+  };
+
   const addSenses = async (word: Word, c: Candidate) => {
     setBusy(true);
     try {
@@ -162,11 +178,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           ? `‘${asked}’에 맞는 단어를 찾지 못했습니다. 철자를 확인하거나, 아래에 직접 입력해 추가하세요.`
           : n > 1
             ? "여러 단어를 찾았습니다. 추가할 단어를 고르세요."
-            : first
-              ? newSenses(first, result.candidates[0]).length
-                ? "이미 단어장에 있는 단어입니다. 저장하지 않은 뜻이 더 있어요."
-                : "이미 단어장에 있는 단어입니다."
-              : "맞으면 추가를 누르세요.",
+            : foundHint(first, result.candidates[0]),
       );
     } catch (err) {
       if (mine !== request.current) return;
@@ -177,7 +189,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
   };
 
   return (
-    <div className="add">
+    <div className="add" onKeyDown={moveBetweenSuggestions}>
       <form onSubmit={lookup}>
         <div className="add-head">
           <label htmlFor="f-word">단어 찾기</label>
@@ -237,6 +249,13 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
         />
       )}
 
+      {suggestions.length > 0 && (
+        <>
+          <Suggestions words={suggestions} saved={has} onPick={choose} />
+          <DictionarySource />
+        </>
+      )}
+
       {(found || draft) && (
         <button type="button" className="home" onClick={clear}>
           <BackIcon />
@@ -294,12 +313,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           })}
         </ul>
       )}
-      {found?.source === "jmdict" && !draft && (
-        <p className="hits-source">
-          사전: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>, <a href="https://github.com/kongchu2/jmdict-ko">jmdict-ko</a> (
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). 뜻은 AI가 번역한 것입니다.
-        </p>
-      )}
+      {found?.source === "jmdict" && !draft && <DictionarySource />}
 
       {draft && (
         <form
@@ -334,3 +348,11 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
     </div>
   );
 }
+
+/** 사전 자료의 라이선스가 단어를 보여 주는 화면마다 출처를 적으라고 한다. */
+const DictionarySource = () => (
+  <p className="hits-source">
+    사전: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>, <a href="https://github.com/kongchu2/jmdict-ko">jmdict-ko</a> (
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). 뜻은 AI가 번역한 것입니다.
+  </p>
+);

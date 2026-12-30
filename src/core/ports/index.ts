@@ -7,6 +7,12 @@ export interface Dictionary {
   search(query: string): Promise<RawCandidate[]>;
 }
 
+/** 우리 DB에 있어 치는 동안에도 찾을 수 있는 학습 언어 사전 */
+export interface StudyDictionary extends Dictionary {
+  /** 표기나 읽기가 prefix로 시작하는 단어를 흔한 순서로 */
+  suggest(prefix: string, max: number): Promise<RawCandidate[]>;
+}
+
 /** 사전에 없는 말을 찾고 예문을 만드는 생성 모델 */
 export interface WordGenerator {
   findWords(query: string, from: "ko" | "study"): Promise<RawCandidate[]>;

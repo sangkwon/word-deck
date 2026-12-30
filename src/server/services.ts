@@ -1,5 +1,5 @@
 import "server-only";
-import { demoGenerator, demoSpeech, memoryRepository, unlimitedUsage } from "@/adapters/demo";
+import { demoGenerator, demoSpeech, demoStudyDictionary, memoryRepository, unlimitedUsage } from "@/adapters/demo";
 import { connectGemini } from "@/adapters/gemini/client";
 import { geminiGenerator } from "@/adapters/gemini/generator";
 import { geminiSpeech } from "@/adapters/gemini/speech";
@@ -12,7 +12,7 @@ import { supabaseAccounts, supabaseConsents, supabaseRepository, supabaseUsageMe
 import type { ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
 import { isBlockedCountry } from "@/core/region";
-import type { Accounts, Consents, Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, UsageMeter, WordGenerator, WordSpeech } from "@/core/ports";
+import type { Accounts, Consents, Dictionary, PronunciationAssessor, Repository, SpeechSynthesizer, StudyDictionary, UsageMeter, WordGenerator, WordSpeech } from "@/core/ports";
 import type { Account, AccountStatus } from "@/core/types";
 import { requestAuth, signedInAccount } from "./auth";
 import { handle } from "./http";
@@ -24,7 +24,7 @@ export type Services = {
   /** 한국어로 찾는 사전 */
   dictionary: Dictionary | null;
   /** 일본어로 찾는 사전 */
-  studyDictionary: Dictionary | null;
+  studyDictionary: StudyDictionary | null;
   generator: WordGenerator | null;
   /** 예문 음성 */
   speech: SpeechSynthesizer | null;
@@ -62,7 +62,7 @@ function build(): Shared {
       accounts: { delete: async () => {} },
       usage: unlimitedUsage,
       dictionary: null,
-      studyDictionary: null,
+      studyDictionary: demoStudyDictionary,
       generator: demoGenerator,
       speech: demoSpeech,
       wordSpeech: demoSpeech,
