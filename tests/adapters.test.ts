@@ -89,14 +89,39 @@ describe("Gemini", () => {
         return new Promise(() => {});
       });
       const found = geminiGenerator(gemini).findWords("ねこ", "study");
-      await vi.advanceTimersByTimeAsync(3_900);
+      await vi.advanceTimersByTimeAsync(900);
       expect(asked).toEqual(["main"]);
       await vi.advanceTimersByTimeAsync(200);
       expect((await found)[0].term).toBe("猫");
       expect(slow?.aborted).toBe(true);
-      // 늦은 모델은 잠시 뒤로 미룬다.
-      await geminiGenerator(gemini).findWords("いぬ", "study");
-      expect(asked).toEqual(["main", "backup", "backup"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("1초 남짓 늦은 모델은 미루지 않고, 4초 넘게 답이 없는 모델만 잠시 뒤로 미룬다", async () => {
+    vi.useFakeTimers();
+    try {
+      const asked: string[] = [];
+      let backupTakes = 1_000;
+      const gemini = fakeGemini((req) => {
+        const { model } = req as { model: string };
+        asked.push(model.replace(/\d+$/, ""));
+        return new Promise((resolve) => {
+          if (!model.startsWith("main")) setTimeout(() => resolve({ text: '{"words":[]}' }), backupTakes);
+        });
+      });
+      const find = async () => {
+        asked.length = 0;
+        const found = geminiGenerator(gemini).findWords("ねこ", "study");
+        await vi.advanceTimersByTimeAsync(6_000);
+        await found;
+        return [...asked];
+      };
+      expect(await find()).toEqual(["main", "backup"]);
+      backupTakes = 4_000;
+      expect(await find()).toEqual(["main", "backup"]);
+      backupTakes = 100;
+      expect(await find()).toEqual(["backup"]);
     } finally {
       vi.useRealTimers();
     }
