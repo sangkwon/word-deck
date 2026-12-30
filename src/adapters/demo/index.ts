@@ -1,8 +1,9 @@
 import { AppError } from "@/core/errors";
 import { STUDY_LANG } from "@/core/lang";
-import type { CachedLookup, Repository, SpeechSynthesizer, UsageMeter, WordGenerator, WordSpeech } from "@/core/ports";
+import type { CachedLookup, Repository, SpeechSynthesizer, StudyDictionary, UsageMeter, WordGenerator, WordSpeech } from "@/core/ports";
 import { encodeWav } from "@/core/reading/wav";
 import type { Example, NewExample, NewWord, Word } from "@/core/types";
+import { toHiragana } from "@/core/text";
 import { demoDictionary, demoMemos, seedWords } from "./data";
 
 /** 키 없이 화면을 돌려 보기 위한 메모리 저장소. 서버를 끄면 사라진다. */
@@ -97,6 +98,16 @@ export const demoGenerator: WordGenerator = {
       .filter((d) => d.candidate.term === term)
       .map(({ example: e }) => ({ ...e, targetText: e.text.slice(e.targetStart, e.targetEnd) })),
   makeMemo: async ({ term }) => demoMemos[term] ?? "",
+};
+
+/** 치는 동안의 후보만 준다. 단어 찾기는 demoGenerator가 한다. */
+export const demoStudyDictionary: StudyDictionary = {
+  search: async () => [],
+  suggest: async (prefix, max) =>
+    demoDictionary
+      .map((d) => d.candidate)
+      .filter((c) => c.term.startsWith(prefix) || c.reading.startsWith(toHiragana(prefix)))
+      .slice(0, max),
 };
 
 /** 말소리 대신 음절처럼 끊기는 신호음을 만든다. */

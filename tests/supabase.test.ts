@@ -174,4 +174,9 @@ it("일본어 사전은 가나면 읽기로, 한자면 표기로 찾고 한 단�
   expect(await terms("はし")).toEqual(["橋", "はし"]);
   expect(await terms("槗")).toEqual(["槗", "嘴"]);
   expect(asked.map((p) => p.get("reading") ?? p.get("term"))).toEqual(["eq.はし", "eq.はし", "eq.槗"]);
+  asked.length = 0;
+  const suggested = (await supabaseDictionary(db).suggest("ハ", 1)).map((c) => c.term);
+  expect(suggested).toEqual(["橋"]);
+  await supabaseDictionary(db).suggest("食べ", 6);
+  expect(asked.map((p) => [p.get("reading") ?? p.get("term"), p.get("limit")])).toEqual([["like.は%", "5"], ["like.食べ%", "30"]]);
 });

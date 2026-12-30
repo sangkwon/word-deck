@@ -151,6 +151,16 @@ a { color: var(--ink); }
 .hit-word .senses { flex-basis: 100%; font-weight: 500; }
 .hit-note { flex-basis: 100%; font-size: 14px; color: var(--hit-note); }
 .hits-source { margin: 0; font-size: 13px; color: var(--muted); }
+/* 치는 동안의 후보. 한 줄에 한 단어 */
+.suggestions { list-style: none; margin: 0; padding: 4px 0; border-radius: 10px; background: var(--blush); }
+.suggestions li + li { border-top: 1px solid var(--blush-line); }
+.suggestions button { width: 100%; min-height: 48px; display: flex; align-items: baseline; gap: 12px; padding: 8px 16px; border: 0; background: none; text-align: left; }
+.suggestions button:hover, .suggestions button:active { background: var(--row-on); }
+.suggestions button:focus-visible { outline-offset: -3px; }
+.suggestions .term { max-width: 50%; font-size: 22px; overflow-wrap: anywhere; }
+.suggestions .reading { font-size: 15px; color: var(--hit-note); overflow-wrap: anywhere; }
+.suggestions .meaning { flex: 1 1 0; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggestions .mine { flex: none; font-size: 14px; font-weight: 600; }
 .hit-actions { display: flex; align-items: center; gap: 4px; }
 .added { padding: 0 8px; font-size: 15px; font-weight: 600; }
 .draft { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 16px; border-radius: 10px; background: var(--blush); }
