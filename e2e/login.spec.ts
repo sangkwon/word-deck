@@ -302,7 +302,7 @@ test("검색에는 첫 화면, 약관, 처리방침만 나온다", async ({ page
     expect(res?.headers()["x-robots-tag"], path).toBeUndefined();
     await expect(page.locator('meta[name="robots"]'), path).toHaveCount(0);
   }
-  for (const path of ["/quiz", "/blank", "/speak", "/settings", "/withdraw", "/api/account"]) {
+  for (const path of ["/quiz", "/blank", "/speak", "/settings", "/withdraw", "/licenses", "/api/account"]) {
     expect((await request.get(path)).headers()["x-robots-tag"], path).toBe("noindex");
   }
   expect((await request.get("/auth/login", { maxRedirects: 0 })).headers()["x-robots-tag"]).toBe("noindex");

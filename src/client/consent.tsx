@@ -7,7 +7,7 @@ import { CONSENT_ITEMS, type ConsentItem } from "@/core/consent";
 import { useAccount, useNeedsConsent } from "./account";
 import { messageOf } from "./api";
 
-const OPEN = ["/terms", "/privacy", "/withdraw"];
+const OPEN = ["/terms", "/privacy", "/withdraw", "/licenses"];
 
 /** 로그인한 뒤 가입 확인을 마칠 때까지 다른 화면 대신 보인다. 약관, 처리방침, 탈퇴는 열어 둔다. */
 export function ConsentGate({ children }: { children: ReactNode }) {

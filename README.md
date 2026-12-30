@@ -86,3 +86,9 @@ Gemini를 무료 등급으로 쓰면 Google이 보낸 내용과 답을 제품 �
 npm run lint && npm run typecheck && npm test
 npm run build && npm run e2e
 ```
+
+## 라이선스
+
+코드는 [MIT](LICENSE)입니다. 앱이 보여 주는 한국어기초사전 자료는 국립국어원의 것으로, [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)을 따릅니다.
+
+앱에 들어가는 라이브러리와 글꼴의 고지문은 `/licenses`(`src/app/licenses/page.tsx`)에서 보여 줍니다. 화면 코드에 새 패키지나 글꼴을 쓰면 그 목록에도 넣습니다. 패키지에 고지문이 없는 것은 `licenses/`에 둡니다.
