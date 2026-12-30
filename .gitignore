@@ -44,3 +44,6 @@ next-env.d.ts
 # 테스트 결과
 /test-results/
 /playwright-report/
+
+# 만든 사전 자료
+/supabase/dictionary/*.jsonl

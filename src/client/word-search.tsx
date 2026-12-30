@@ -294,6 +294,12 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
           })}
         </ul>
       )}
+      {found?.source === "jmdict" && !draft && (
+        <p className="hits-source">
+          사전: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>, <a href="https://github.com/kongchu2/jmdict-ko">jmdict-ko</a> (
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). 뜻은 AI가 번역한 것입니다.
+        </p>
+      )}
 
       {draft && (
         <form

@@ -1,7 +1,7 @@
 -- 마이그레이션 뒤에 지켜져야 할 것. 하나라도 어긋나면 오류로 끝난다.
 \set ON_ERROR_STOP on
 do $$ begin
-  assert (select count(*) = 7 and bool_and(relrowsecurity) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'), 'RLS가 꺼진 표가 있음';
+  assert (select count(*) = 8 and bool_and(relrowsecurity) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'), 'RLS가 꺼진 표가 있음';
   assert not exists (
     select from pg_class c, unnest(array['anon', 'authenticated']) r
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
@@ -25,6 +25,8 @@ begin
     assert false, '배열이 아닌 뜻 목록이 저장됨';
   exception when check_violation then null;
   end;
+  update words set source = 'jmdict' where id = w;
+  insert into dictionary (lang, entry, rank, term, reading, senses) values ('ja', 1, 1, '塩', 'しお', '[]');
   insert into examples (word_id, text, meaning_ko, segments, target_start, target_end, is_base_form)
     values (w, '塩です。', '소금입니다.', '[]', 0, 1, true) returning id into e;
   insert into quiz_attempts (kind, word_id, example_id, chosen_word_id, correct) values ('blank', w, e, w, true);

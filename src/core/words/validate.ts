@@ -7,7 +7,7 @@ export const MAX_MEANING = 100;
 /** 한 단어에 담는 뜻의 수 */
 export const MAX_SENSES = 8;
 export const MAX_MEMO = 500;
-const SOURCES: readonly WordSource[] = ["krdict", "gemini", "manual"];
+const SOURCES: readonly WordSource[] = ["krdict", "jmdict", "gemini", "manual"];
 
 type Loose = { [K in keyof NewWord]?: unknown };
 const str = (v: unknown) => (typeof v === "string" ? normalizeInput(v) : "");

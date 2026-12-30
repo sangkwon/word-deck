@@ -89,6 +89,11 @@ export default function Page() {
           <dd>
             국립국어원 <a href="https://krdict.korean.go.kr">한국어기초사전</a> (
             <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/">CC BY-SA 2.0 KR</a>), 일부 가공
+            <br />
+            <a href="https://www.edrdg.org/">Electronic Dictionary Research and Development Group</a>의{" "}
+            <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>를 <a href="https://www.edrdg.org/edrdg/licence.html">라이선스</a>에 따라 씁니다. 한국어 뜻은{" "}
+            <a href="https://github.com/kongchu2/jmdict-ko">jmdict-ko</a>, 단어 빈도는 <a href="https://github.com/rspeer/wordfreq">wordfreq</a> (모두{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), 일부 가공
           </dd>
           <dt>글꼴</dt>
           <dd>IBM Plex Sans KR, Klee One (SIL OFL 1.1)</dd>

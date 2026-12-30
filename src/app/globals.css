@@ -150,6 +150,7 @@ a { color: var(--ink); }
 .hit-spelling { font-family: var(--ja); font-size: 20px; }
 .hit-word .senses { flex-basis: 100%; font-weight: 500; }
 .hit-note { flex-basis: 100%; font-size: 14px; color: var(--hit-note); }
+.hits-source { margin: 0; font-size: 13px; color: var(--muted); }
 .hit-actions { display: flex; align-items: center; gap: 4px; }
 .added { padding: 0 8px; font-size: 15px; font-weight: 600; }
 .draft { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 16px; border-radius: 10px; background: var(--blush); }
