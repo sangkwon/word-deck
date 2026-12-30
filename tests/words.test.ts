@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/core/errors";
 import type { CachedLookup, RawExample, WordGenerator } from "@/core/ports";
-import type { Candidate, Sense, Word } from "@/core/types";
+import type { Candidate, RawCandidate, Sense, Word } from "@/core/types";
 import { editWord } from "@/core/words/edit";
 import { checkExample, createExamples } from "@/core/words/examples";
 import { lookupWord } from "@/core/words/lookup";
@@ -73,6 +73,7 @@ describe("단어 찾기", () => {
       repo: { getLookup: async (q: string) => saved.get(q) ?? null, saveLookup: async (q: string, l: CachedLookup) => void saved.set(q, l) },
       usage: { consume: vi.fn(async () => {}) },
       dictionary: { search: vi.fn(async () => [salt]) },
+      studyDictionary: { search: vi.fn(async (): Promise<RawCandidate[]> => []) },
       generator: { findWords: vi.fn(async () => [salt]), makeExamples: vi.fn(async () => []), makeMemo: async () => "" } satisfies WordGenerator,
     };
   };
@@ -98,9 +99,20 @@ describe("단어 찾기", () => {
     expect((await lookupWord("소금", d)).candidates).toEqual([salt]);
     expect(d.dictionary.search).not.toHaveBeenCalled();
   });
-  it("일본어는 바로 생성 모델에 묻는다", async () => {
+  it("일본어는 우리 사전에서 먼저 찾고, 저장된 AI 결과보다 앞세운다", async () => {
+    const d = setup();
+    await d.repo.saveLookup("塩", { candidates: [{ ...salt, meaningKo: "옛 뜻" }], source: "gemini" });
+    d.studyDictionary.search.mockResolvedValueOnce([salt]);
+    expect(await lookupWord("塩", d)).toEqual({ candidates: [salt], source: "jmdict" });
+    expect(d.usage.consume).not.toHaveBeenCalled();
+    await lookupWord("소금", d);
+    expect(d.studyDictionary.search).toHaveBeenCalledTimes(1);
+  });
+  it("우리 사전에 없거나 사전을 못 읽으면 일본어는 생성 모델에 묻는다", async () => {
     const d = setup();
     expect((await lookupWord("塩", d)).source).toBe("gemini");
+    d.studyDictionary.search.mockRejectedValueOnce(new AppError("unavailable"));
+    expect((await lookupWord("食べた", d)).source).toBe("gemini");
     expect(d.dictionary.search).not.toHaveBeenCalled();
   });
   it("사전 장애면 생성 모델로 찾고, 그 결과는 저장하지 않는다", async () => {

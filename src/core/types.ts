@@ -1,7 +1,7 @@
 export const POS = ["noun", "verb", "adjective", "adverb", "other"] as const;
 export type Pos = (typeof POS)[number];
 
-export type WordSource = "krdict" | "gemini" | "manual";
+export type WordSource = "krdict" | "jmdict" | "gemini" | "manual";
 
 export type Sense = {
   meaningKo: string;

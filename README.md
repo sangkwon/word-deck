@@ -1,6 +1,6 @@
 # word-deck
 
-한국어나 일본어로 단어를 찾아 모으고, 듣고, 퀴즈와 따라 읽기로 익히는 웹앱입니다. Next.js, Supabase, Gemini, [한국어기초사전](https://krdict.korean.go.kr)을 씁니다.
+한국어나 일본어로 단어를 찾아 모으고, 듣고, 퀴즈와 따라 읽기로 익히는 웹앱입니다. Next.js, Supabase, Gemini, [한국어기초사전](https://krdict.korean.go.kr), [jmdict-ko](https://github.com/kongchu2/jmdict-ko)를 씁니다.
 
 ## 실행
 
@@ -11,7 +11,7 @@ WORD_DECK_DEMO=1 npm run dev   # 키 없이 예시 데이터로
 
 실제 데이터로 돌리려면 `.env.example`을 `.env.local`로 복사해 값을 채웁니다. Vercel에서는 같은 이름의 환경 변수로 넣습니다.
 
-DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 순서대로 한 번씩 실행해 만듭니다. `supabase/tests/`는 CI용이므로 실행하지 않습니다.
+DB는 Supabase의 SQL Editor에서 `supabase/migrations/`의 파일을 이름 순서대로 한 번씩 실행해 만듭니다. `supabase/tests/`는 CI용이므로 실행하지 않습니다. 일본어 사전 자료는 [supabase/dictionary](supabase/dictionary/README.md)를 보고 넣습니다. 없으면 일본어는 Gemini로 찾습니다.
 
 ### Google 로그인
 
@@ -89,6 +89,6 @@ npm run build && npm run e2e
 
 ## 라이선스
 
-코드는 [MIT](LICENSE)입니다. 앱이 보여 주는 한국어기초사전 자료는 국립국어원의 것으로, [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)을 따릅니다.
+코드는 [MIT](LICENSE)입니다. 앱이 보여 주는 한국어기초사전 자료는 국립국어원의 것으로, [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)을 따릅니다. 일본어 사전 자료는 [EDRDG](https://www.edrdg.org/edrdg/licence.html)의 JMdict를 옮긴 jmdict-ko와 wordfreq로 만들었고, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 따릅니다.
 
 앱에 들어가는 라이브러리와 글꼴의 고지문은 `/licenses`(`src/app/licenses/page.tsx`)에서 보여 줍니다. 화면 코드에 새 패키지나 글꼴을 쓰면 그 목록에도 넣습니다. 패키지에 고지문이 없는 것은 `licenses/`에 둡니다.

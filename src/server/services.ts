@@ -7,6 +7,7 @@ import { googleSpeech } from "@/adapters/google/speech";
 import { krdictDictionary } from "@/adapters/krdict";
 import { selectAssessor } from "@/adapters/pronunciation";
 import { connect } from "@/adapters/supabase/client";
+import { supabaseDictionary } from "@/adapters/supabase/dictionary";
 import { supabaseAccounts, supabaseConsents, supabaseRepository, supabaseUsageMeter } from "@/adapters/supabase/repository";
 import type { ConsentKind } from "@/core/consent";
 import { AppError } from "@/core/errors";
@@ -20,7 +21,10 @@ import { handle } from "./http";
 export type Services = {
   repo: Repository;
   usage: UsageMeter;
+  /** 한국어로 찾는 사전 */
   dictionary: Dictionary | null;
+  /** 일본어로 찾는 사전 */
+  studyDictionary: Dictionary | null;
   generator: WordGenerator | null;
   /** 예문 음성 */
   speech: SpeechSynthesizer | null;
@@ -58,6 +62,7 @@ function build(): Shared {
       accounts: { delete: async () => {} },
       usage: unlimitedUsage,
       dictionary: null,
+      studyDictionary: null,
       generator: demoGenerator,
       speech: demoSpeech,
       wordSpeech: demoSpeech,
@@ -79,6 +84,7 @@ function build(): Shared {
       google_tts: limit("GOOGLE_TTS_DAILY_LIMIT", 200),
       pronunciation: limit("PRONUNCIATION_DAILY_LIMIT", 200),
     }),
+    studyDictionary: supabaseDictionary(db),
     dictionary: env.KRDICT_API_KEY ? krdictDictionary(env.KRDICT_API_KEY) : null,
     generator: gemini && geminiGenerator(gemini),
     speech: gemini && geminiSpeech(gemini),
@@ -157,9 +163,9 @@ export async function withdraw(userId: string): Promise<void> {
 export const signedIn = (run: (s: Services) => Promise<Response>): Promise<Response> =>
   handle(async () => {
     const account = await requireAccount();
-    const { repoFor, assessor, usage, dictionary, generator, speech, wordSpeech } = shared();
+    const { repoFor, assessor, usage, dictionary, studyDictionary, generator, speech, wordSpeech } = shared();
     const kinds = await requireSignup(account.id);
-    const res = await run({ usage, dictionary, generator, speech, wordSpeech, assessor, repo: repoFor(account.id), recording: kinds.includes("recording") });
+    const res = await run({ usage, dictionary, studyDictionary, generator, speech, wordSpeech, assessor, repo: repoFor(account.id), recording: kinds.includes("recording") });
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   });

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { projectOrigin } from "@/adapters/supabase/client";
+import { supabaseDictionary } from "@/adapters/supabase/dictionary";
 import { supabaseAccounts, supabaseRepository } from "@/adapters/supabase/repository";
 import { guestWords, isSample } from "@/core/samples";
 import { signedIn } from "@/server/services";
@@ -155,4 +156,22 @@ it("로그인을 설정하지 않은 배포는 열리지 않는다", async () =>
 it("예시 단어는 8개이고 모두 예문이 있다", () => {
   expect(guestWords).toHaveLength(8);
   expect(guestWords.every((w) => isSample(w.id) && isSample(w.examples[0].id) && w.examples[0].targetEnd > 0)).toBe(true);
+});
+
+it("일본어 사전은 가나면 읽기로, 한자면 표기로 찾고 한 단어는 한 번만 보여 준다", async () => {
+  const asked: URLSearchParams[] = [];
+  const row = (entry: number, term: string, meaningKo: string) => ({ entry, term, reading: "はし", senses: [{ meaningKo, pos: "noun" }] });
+  const db = createClient("https://abc.supabase.co", "secret", {
+    global: {
+      fetch: async (input) => {
+        asked.push(new URL(String(input)).searchParams);
+        return Response.json([row(1, "橋", "다리"), row(2, "嘴", "부리"), row(2, "はし", "부리"), row(1, "槗", "다리")]);
+      },
+    },
+  });
+  const terms = async (q: string) => (await supabaseDictionary(db).search(q)).map((c) => c.term);
+  expect(await terms("ハシ")).toEqual(["橋", "嘴"]);
+  expect(await terms("はし")).toEqual(["橋", "はし"]);
+  expect(await terms("槗")).toEqual(["槗", "嘴"]);
+  expect(asked.map((p) => p.get("reading") ?? p.get("term"))).toEqual(["eq.はし", "eq.はし", "eq.槗"]);
 });

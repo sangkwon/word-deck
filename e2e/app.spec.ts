@@ -236,6 +236,7 @@ test("설정의 정보에서 사전 출처와 라이선스 전문을 볼 수 있
   await page.getByRole("link", { name: "설정" }).click();
   const about = page.getByRole("region", { name: "정보" });
   await expect(about).toContainText("국립국어원 한국어기초사전 (CC BY-SA 2.0 KR)");
+  for (const name of ["JMdict", "jmdict-ko", "wordfreq"]) await expect(about.getByRole("link", { name, exact: true })).toBeVisible();
   await expect(about.getByRole("link", { name: "github.com/sangkwon/word-deck" })).toHaveAttribute("href", "https://github.com/sangkwon/word-deck");
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);

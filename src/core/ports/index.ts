@@ -2,7 +2,7 @@ import type { ConsentKind } from "../consent";
 import type { CloudVoice } from "../voices";
 import type { Candidate, Example, NewExample, NewWord, QuizAttempt, RawCandidate, Segment, Word, ExamplesStatus, PortableWord, WordEdit, WordSource } from "../types";
 
-/** 한국어로 찾는 사전 */
+/** 한 언어로 찾는 사전 */
 export interface Dictionary {
   search(query: string): Promise<RawCandidate[]>;
 }
