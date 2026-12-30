@@ -230,6 +230,26 @@ test("설정의 이전 단추는 보던 화면으로 돌아간다", async ({ pag
   await expect(page).toHaveURL("/");
 });
 
+test("설정의 정보에서 사전 출처와 라이선스 전문을 볼 수 있다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "설정" }).click();
+  const about = page.getByRole("region", { name: "정보" });
+  await expect(about).toContainText("국립국어원 한국어기초사전 (CC BY-SA 2.0 KR)");
+  await expect(about.getByRole("link", { name: "github.com/sangkwon/word-deck" })).toHaveAttribute("href", "https://github.com/sangkwon/word-deck");
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await about.getByRole("link", { name: "오픈소스 라이선스" }).click();
+  await expect(page.getByRole("heading", { name: "오픈소스 라이선스" })).toBeVisible();
+  for (const summary of await page.locator(".licenses summary").all()) await summary.click();
+  await expect(page.getByText("Copyright (c) 2026 Sangkwon Kim")).toBeVisible();
+  await expect(page.getByText("Copyright (c) Meta Platforms, Inc.")).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "이전", exact: true }).click();
+  await expect(page).toHaveURL("/settings");
+});
+
 test("뜻이 여러 개면 고르고, 후보를 고쳐서 추가할 수 있다", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("단어 찾기").fill("배");

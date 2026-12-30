@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { AccountSection, useAccount } from "@/client/account";
 import { playVoiceSample } from "@/client/sound";
@@ -81,6 +82,26 @@ export default function Page() {
       </section>
       <WordbookFile />
       <AccountSection />
+      <section aria-labelledby="s-about">
+        <h2 id="s-about">정보</h2>
+        <dl className="about">
+          <dt>사전 자료</dt>
+          <dd>
+            국립국어원 <a href="https://krdict.korean.go.kr">한국어기초사전</a> (
+            <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/">CC BY-SA 2.0 KR</a>), 일부 가공
+          </dd>
+          <dt>글꼴</dt>
+          <dd>IBM Plex Sans KR, Klee One (SIL OFL 1.1)</dd>
+          <dt>소스 코드</dt>
+          <dd>
+            <a href="https://github.com/sangkwon/word-deck">github.com/sangkwon/word-deck</a> (MIT)
+          </dd>
+          <dt>라이선스</dt>
+          <dd>
+            <Link href="/licenses">오픈소스 라이선스</Link>
+          </dd>
+        </dl>
+      </section>
       <p className="settings-foot">
         화면, 단어 표시, 소리 설정은 이 기기에만 저장됩니다.
         <br />
