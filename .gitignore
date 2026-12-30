@@ -47,3 +47,5 @@ next-env.d.ts
 
 # 만든 사전 자료
 /supabase/dictionary/*.jsonl
+/supabase/dictionary/*.zip
+/supabase/dictionary/deps/
