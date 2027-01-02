@@ -682,6 +682,15 @@ test("일본어를 치는 동안 사전 후보가 나오고, 고르면 바로 �
   await expect(page.getByRole("button", { name: "塩 추가" })).toBeVisible();
 });
 
+test("폰에서는 치는 동안 검색칸이 맨 위로 올라간다", async ({ page }) => {
+  test.skip(!isPhone());
+  await page.goto("/");
+  const input = page.getByLabel("단어 찾기");
+  await input.pressSequentially("shio");
+  await expect(page.getByRole("list", { name: "사전 후보" })).toBeVisible();
+  await expect.poll(async () => (await input.boundingBox())!.y).toBeLessThan(16);
+});
+
 test("폰에서는 뒤로 가기로 목록에 돌아온다", async ({ page }) => {
   test.skip(!isPhone());
   await page.goto("/");

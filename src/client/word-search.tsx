@@ -15,7 +15,7 @@ import { filledSenses, Senses, SensesEditor } from "./senses";
 import { useSettings } from "./settings";
 import { speak } from "./sound";
 import { moveBetweenSuggestions, Suggestions, useSuggestions } from "./suggestions";
-import { BackIcon, SpeakerIcon } from "./ui";
+import { BackIcon, SearchIcon, SpeakerIcon } from "./ui";
 import { useWords } from "./words-context";
 
 type Draft = Omit<Candidate, "meaningKo" | "pos"> & { source: WordSource };
@@ -26,6 +26,8 @@ function blankDraft(query: string): Draft {
   const ko = detectInputLang(q) !== "study";
   return { term: ko ? "" : q, reading: isKana(q) ? q : "", senses: [{ meaningKo: ko ? q : "", pos: "other" }], source: "manual" };
 }
+
+const PHONE = "(max-width: 760px) and (pointer: coarse)";
 
 const PAD_KEY = "word-deck:kana-input";
 
@@ -77,6 +79,12 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
   const saved = (c: Candidate) => words.find((w) => w.term === c.term && w.reading === c.reading) ?? words.find((w) => sameWord(w, c));
   const has = (c: Candidate) => saved(c) !== undefined;
   const suggestions = useSuggestions(found || draft || busy ? "" : suggestPrefix(query));
+  /** 폰은 기기 자판이 화면 아래를 가리므로, 치는 동안 검색칸을 맨 위로 올려 후보 자리를 만든다. */
+  const raise = () => {
+    if (!matchMedia(PHONE).matches) return;
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input.current?.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+  };
   const reset = (message: string) => {
     request.current++;
     setBusy(false);
@@ -221,6 +229,7 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
                 const before = romajiToKana(text.slice(0, at));
                 caret.current = before.length;
                 change(before + text.slice(at));
+                if (text) raise();
               }}
             />
             {query && (
@@ -231,13 +240,13 @@ export function WordSearch({ words, onQuery, onAdded }: Props) {
               </button>
             )}
           </div>
-          <button type="submit" className={looking ? "btn dark looking" : "btn dark"} disabled={busy}>
-            {looking && <span className="spinner" aria-hidden="true" />}
-            {looking ? "찾는 중" : "사전 검색"}
+          <button type="submit" className={looking ? "btn dark looking" : "btn dark"} aria-label={looking ? "찾는 중" : "사전 검색"} title="사전 검색" disabled={busy}>
+            {looking ? <span className="spinner" aria-hidden="true" /> : <SearchIcon />}
           </button>
         </div>
+        {/* 후보가 나오면 기본 안내는 비켜서 후보에 자리를 준다. */}
         <div id="f-hint" className="hint" aria-live="polite">
-          {hint || (query.trim() ? "내 단어에 없으면 ‘사전 검색’을 눌러 찾으세요." : "한국어나 일본어로 찾으세요. 로마자는 가나로 바뀝니다.")}
+          {hint || (suggestions.length ? "" : query.trim() ? "내 단어에 없으면 돋보기를 눌러 사전에서 찾으세요." : "한국어나 일본어로 찾으세요. 로마자는 가나로 바뀝니다.")}
         </div>
       </form>
 
