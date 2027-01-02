@@ -212,7 +212,7 @@ a { color: var(--ink); }
 .detail-meaning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; font-size: 28px; font-weight: 600; }
 .detail-meaning.many { align-items: flex-start; font-size: 22px; }
 .detail-meaning .btn { font-size: 16px; }
-.detail-hangul { font-size: 20px; font-weight: 400; }
+.detail-hangul { font-size: 16px; font-weight: 400; }
 .notes { margin-top: 20px; }
 .notes-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .memo { font-size: 17px; white-space: pre-line; overflow-wrap: anywhere; }
