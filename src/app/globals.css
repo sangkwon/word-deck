@@ -197,6 +197,7 @@ a { color: var(--ink); }
 .words .term { min-width: 88px; font-size: 26px; }
 .words .reading { min-width: 80px; font-size: 15px; color: var(--muted); }
 .words .reading > span { display: block; }
+.words .reading > span:not([lang]) { font-size: 13px; }
 .words .meaning { flex: 1 1 60px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* 글자 자리는 그대로 두고 덮는다. 답을 볼 때 줄이 움직이지 않는다. */
 .words .covered { position: relative; visibility: hidden; }
