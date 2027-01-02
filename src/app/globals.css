@@ -128,7 +128,7 @@ a { color: var(--ink); }
 .add-line input { width: 100%; height: 56px; padding: 0 52px 0 16px; border: 2px solid var(--ink); border-radius: 8px; background: var(--bg); font-size: 20px; appearance: none; }
 .add-line input::-webkit-search-cancel-button { display: none; }
 .add-line input::placeholder { color: var(--placeholder); }
-.add-line .btn { width: 116px; height: 56px; padding: 0; }
+.add-line .btn { flex: none; width: 56px; height: 56px; padding: 0; }
 .add-line .looking { opacity: 1; }
 .spinner { flex: none; width: 20px; height: 20px; border: 3px solid color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -136,6 +136,7 @@ a { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: blink 1.6s ease-in-out infinite; } }
 @keyframes blink { 50% { opacity: 0.3; } }
 .hint { min-height: 23px; margin-top: 8px; font-size: 15px; color: var(--muted); }
+.hint:empty { min-height: 0; margin-top: 0; }
 .home { align-self: flex-start; display: flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; padding: 0 8px 0 0; border: 0; background: none; font-weight: 600; color: var(--accent); }
 .add-line.guest-line input { padding-right: 16px; }
 .guest-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 18px 20px; border-radius: 10px; background: var(--blush); word-break: keep-all; }
@@ -359,6 +360,9 @@ rt { font-family: var(--font-sans), sans-serif; font-size: max(14px, 0.34em); fo
   .split { flex-direction: column; }
   .split > .pane { flex: none; }
   .key, .key-hint { display: none; }
+  /* 치는 동안 검색칸을 맨 위로 올릴 수 있게, 글이 있으면 내용이 짧아도 스크롤되게 한다. */
+  body:has(form #f-word:not(:placeholder-shown)) { min-height: 150dvh; }
+  #f-word { scroll-margin-top: calc(5px + var(--safe-top)); }
 
   .split > .detail-pane { display: none; }
   .show-detail > .list-pane { display: none; }

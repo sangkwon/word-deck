@@ -119,6 +119,15 @@ export function SpeakerIcon() {
   );
 }
 
+export function SearchIcon() {
+  return (
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L20 20" />
+    </svg>
+  );
+}
+
 /** 한자 위에 읽기를 붙인 글 */
 export function Ruby({ parts }: { parts: RubyPart[] }) {
   return parts.map((p, i) =>
